@@ -33,6 +33,7 @@ FEATURE_SQL_FILES = [
     "bureau",
     "bureau_balance",
     "previous_application",
+    "installments_payments",
 ]
 
 
