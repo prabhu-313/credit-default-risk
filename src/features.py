@@ -31,6 +31,7 @@ HISTORY_TABLES = [
 FEATURE_SQL_FILES = [
     "application",
     "bureau",
+    "bureau_balance",
 ]
 
 
