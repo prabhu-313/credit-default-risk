@@ -55,10 +55,9 @@ def connect(application_csv="application_train.csv"):
 
 
 def run_sql_file(con, name):
-    """Run sql/<name>.sql and return the name of the table it creates."""
+    """Run sql/<name>.sql against the open connection."""
     query = (SQL_DIR / f"{name}.sql").read_text(encoding="utf-8")
     con.sql(query)
-    return f"{name}_features"
 
 
 def count_rows(con, table):
@@ -87,22 +86,46 @@ def default_rate(con, table):
     return con.sql(f"SELECT AVG(TARGET) FROM {table}").fetchall()[0][0]
 
 
+def check_left_join_keeps_rows(con, table, expected_rows):
+    """A left join onto the application table must not add or drop applicants."""
+    rows = con.sql(
+        f"SELECT COUNT(*) FROM application_features LEFT JOIN {table} USING (SK_ID_CURR)"
+    ).fetchall()[0][0]
+    if rows != expected_rows:
+        raise ValueError(f"joining {table}: {rows} rows, expected {expected_rows}")
+
+
 def build_features():
-    """Run every SQL file, check each result and return the open connection."""
+    """Run every SQL file and the final join, checking each step. Returns the connection."""
     con = connect()
     for name in FEATURE_SQL_FILES:
-        table = run_sql_file(con, name)
+        run_sql_file(con, name)
+        table = f"{name}_features"
         rows = check_one_row_per_applicant(con, table)
         print(f"{table}: {rows:,} rows, one per applicant")
+
+    application_rows = count_rows(con, "raw_application")[0]
+    # Check each history table on its own first, so a fan-out points at the table that caused it.
+    for name in FEATURE_SQL_FILES[1:]:
+        check_left_join_keeps_rows(con, f"{name}_features", application_rows)
+
+    run_sql_file(con, "final_join")
+    rows = check_one_row_per_applicant(con, "features", expected_rows=application_rows)
+    print(f"features: {rows:,} rows, one per applicant, same as the application table")
+
+    raw_rate, final_rate = default_rate(con, "raw_application"), default_rate(con, "features")
+    if raw_rate != final_rate:
+        raise ValueError(f"default rate changed: {raw_rate} -> {final_rate}")
+    print(f"default rate unchanged: {final_rate:.4f}")
     return con
 
 
-if __name__ == "__main__":
-    import pandas as pd
+def save_features(con, path=FEATURES_PATH):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con.sql(f"COPY features TO '{path.as_posix()}' (FORMAT parquet)")
+    print(f"saved {path.relative_to(PROJECT_ROOT)}")
 
-    pd.set_option("display.width", 200)
-    pd.set_option("display.max_rows", 300)
+
+if __name__ == "__main__":
     connection = build_features()
-    for sql_name in FEATURE_SQL_FILES:
-        print(f"\n{sql_name}_features")
-        print(summarize(connection, f"{sql_name}_features").to_string(index=False))
+    save_features(connection)

@@ -22,8 +22,9 @@ flagged AS (
         *,
         -- NULL days_late stays NULL here, so unpaid installments drop out of the late share.
         CASE WHEN days_late > 0 THEN 1.0 WHEN days_late <= 0 THEN 0.0 END AS is_late,
-        -- Early payment is not "negative lateness": floor at zero.
-        GREATEST(days_late, 0) AS days_late_floored
+        -- Early payment is not "negative lateness": floor at zero. Written as CASE rather than
+        -- GREATEST because DuckDB's GREATEST skips NULLs and would turn unpaid installments into 0.
+        CASE WHEN days_late > 0 THEN days_late WHEN days_late <= 0 THEN 0 END AS days_late_floored
     FROM per_installment
 )
 
