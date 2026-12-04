@@ -35,6 +35,7 @@ FEATURE_SQL_FILES = [
     "previous_application",
     "installments_payments",
     "pos_cash_balance",
+    "credit_card_balance",
 ]
 
 
