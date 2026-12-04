@@ -30,6 +30,7 @@ HISTORY_TABLES = [
 # SQL files in the order they must run; each creates a table named <file>_features.
 FEATURE_SQL_FILES = [
     "application",
+    "bureau",
 ]
 
 
