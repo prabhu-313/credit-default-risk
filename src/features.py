@@ -5,17 +5,21 @@ The final join puts them onto the application table and the result is saved
 as data/processed/features.parquet.
 
 Run from the project root:  python -m src.features
+That also rewrites docs/feature_dictionary.md, so the dictionary always matches the table.
 """
 
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 SQL_DIR = PROJECT_ROOT / "sql"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 FEATURES_PATH = PROCESSED_DIR / "features.parquet"
+COLUMN_DESCRIPTIONS_PATH = RAW_DIR / "HomeCredit_columns_description.csv"
+DICTIONARY_PATH = PROJECT_ROOT / "docs" / "feature_dictionary.md"
 
 # History tables, exposed to the SQL as views named raw_<lower-case name>.
 HISTORY_TABLES = [
@@ -126,6 +130,202 @@ def save_features(con, path=FEATURES_PATH):
     print(f"saved {path.relative_to(PROJECT_ROOT)}")
 
 
+# ---------------------------------------------------------------------------
+# Feature dictionary
+# ---------------------------------------------------------------------------
+
+# Raw application columns that need more than the Kaggle description.
+RAW_COLUMN_NOTES = {
+    "SK_ID_CURR": "**Key, not a feature.** ",
+    "TARGET": "**Label, not a feature.** ",
+    "CODE_GENDER": "**Not a model input; kept for the fairness check only.** XNA means unknown. ",
+    "DAYS_EMPLOYED": "365243 placeholder replaced by NULL (see days_employed_anomaly_flag). ",
+}
+
+APPLICANT_LEVEL = "applicant"
+NO_HISTORY_NULL = "NULL when the applicant has no rows in the source table"
+NO_HISTORY_ZERO = "0 when the applicant has no rows in the source table"
+
+# (feature, source table, aggregation level, definition, missing policy)
+ENGINEERED_FEATURES = [
+    ("days_employed_anomaly_flag", "application_train", APPLICANT_LEVEL,
+     "1 if DAYS_EMPLOYED was the 365243 placeholder, else 0", "Never missing"),
+    ("credit_to_income", "application_train", APPLICANT_LEVEL,
+     "AMT_CREDIT / AMT_INCOME_TOTAL", "NULL if either input is missing or the denominator is 0"),
+    ("annuity_to_income", "application_train", APPLICANT_LEVEL,
+     "AMT_ANNUITY / AMT_INCOME_TOTAL", "NULL if either input is missing or the denominator is 0"),
+    ("credit_to_goods_price", "application_train", APPLICANT_LEVEL,
+     "AMT_CREDIT / AMT_GOODS_PRICE", "NULL if either input is missing or the denominator is 0"),
+    ("annuity_to_credit", "application_train", APPLICANT_LEVEL,
+     "AMT_ANNUITY / AMT_CREDIT", "NULL if either input is missing or the denominator is 0"),
+    ("age_years", "application_train", APPLICANT_LEVEL,
+     "-DAYS_BIRTH / 365.25", "Never missing"),
+    ("years_employed", "application_train", APPLICANT_LEVEL,
+     "-DAYS_EMPLOYED / 365.25", "NULL when DAYS_EMPLOYED was the 365243 placeholder"),
+    ("ext_source_mean", "application_train", APPLICANT_LEVEL,
+     "Mean of the available EXT_SOURCE_1..3", "NULL only if all three sources are missing"),
+    ("ext_source_min", "application_train", APPLICANT_LEVEL,
+     "Minimum of the available EXT_SOURCE_1..3", "NULL only if all three sources are missing"),
+    ("ext_source_product", "application_train", APPLICANT_LEVEL,
+     "EXT_SOURCE_1 * EXT_SOURCE_2 * EXT_SOURCE_3", "NULL if any source is missing"),
+    ("document_count", "application_train", APPLICANT_LEVEL,
+     "Number of FLAG_DOCUMENT_2..21 set to 1", "Never missing"),
+    ("contact_count", "application_train", APPLICANT_LEVEL,
+     "Sum of FLAG_MOBIL, FLAG_EMP_PHONE, FLAG_WORK_PHONE, FLAG_CONT_MOBILE, FLAG_PHONE, FLAG_EMAIL",
+     "Never missing"),
+
+    ("bur_loan_count", "bureau", "bureau loan -> applicant",
+     "Number of loans reported by the credit bureau", NO_HISTORY_ZERO),
+    ("bur_active_count", "bureau", "bureau loan -> applicant",
+     "Number of bureau loans with CREDIT_ACTIVE = 'Active'", NO_HISTORY_ZERO),
+    ("bur_max_days_overdue", "bureau", "bureau loan -> applicant",
+     "Maximum CREDIT_DAY_OVERDUE across bureau loans", NO_HISTORY_NULL),
+    ("bur_total_debt", "bureau", "bureau loan -> applicant",
+     "Sum of AMT_CREDIT_SUM_DEBT across bureau loans",
+     NO_HISTORY_NULL + "; also NULL if debt is missing on every loan"),
+    ("bur_active_utilization", "bureau", "bureau loan -> applicant",
+     "Sum of AMT_CREDIT_SUM_DEBT / sum of AMT_CREDIT_SUM, active loans only",
+     NO_HISTORY_NULL + "; also NULL with no active loan or a zero credit sum"),
+    ("bur_total_overdue", "bureau", "bureau loan -> applicant",
+     "Sum of AMT_CREDIT_SUM_OVERDUE across bureau loans", NO_HISTORY_NULL),
+    ("bur_loans_last_12m", "bureau", "bureau loan -> applicant",
+     "Number of bureau loans opened in the 365 days before the application (DAYS_CREDIT >= -365)",
+     NO_HISTORY_ZERO),
+    ("bur_closed_share", "bureau", "bureau loan -> applicant",
+     "Share of bureau loans with CREDIT_ACTIVE = 'Closed'", NO_HISTORY_NULL),
+
+    ("bb_late_month_share", "bureau_balance", "month -> bureau loan -> applicant",
+     "Months with STATUS 1 to 5 / months with a known status (0, 1 to 5, C), pooled over all bureau loans",
+     NO_HISTORY_NULL + "; also NULL if every month has STATUS X"),
+    ("bb_worst_status", "bureau_balance", "month -> bureau loan -> applicant",
+     "Highest monthly lateness level (0 = on time or closed, 1 = 1-30 days late, ..., 5 = 120+ days or written off)",
+     NO_HISTORY_NULL + "; also NULL if every month has STATUS X"),
+    ("bb_months_history", "bureau_balance", "month -> bureau loan -> applicant",
+     "Longest monthly history of a single bureau loan, in months", NO_HISTORY_ZERO),
+
+    ("prev_count", "previous_application", "previous application -> applicant",
+     "Number of previous Home Credit applications", NO_HISTORY_ZERO),
+    ("prev_approval_rate", "previous_application", "previous application -> applicant",
+     "Share of previous applications with NAME_CONTRACT_STATUS = 'Approved'", NO_HISTORY_NULL),
+    ("prev_refusal_rate", "previous_application", "previous application -> applicant",
+     "Share of previous applications with NAME_CONTRACT_STATUS = 'Refused'", NO_HISTORY_NULL),
+    ("prev_mean_amount_requested", "previous_application", "previous application -> applicant",
+     "Mean AMT_APPLICATION over previous applications", NO_HISTORY_NULL),
+    ("prev_mean_amount_granted", "previous_application", "previous application -> applicant",
+     "Mean AMT_CREDIT over approved previous applications",
+     NO_HISTORY_NULL + "; also NULL if none was approved"),
+    ("prev_days_since_last", "previous_application", "previous application -> applicant",
+     "Days between the most recent previous decision and this application (-max DAYS_DECISION)",
+     NO_HISTORY_NULL),
+    ("prev_last_decision", "previous_application", "previous application -> applicant",
+     "NAME_CONTRACT_STATUS of the most recent previous application (ties broken by SK_ID_PREV); categorical",
+     NO_HISTORY_NULL),
+
+    ("inst_late_share", "installments_payments", "payment -> installment -> applicant",
+     "Share of installments whose last payment came after the due date",
+     NO_HISTORY_NULL + "; unpaid installments (no payment date) are left out"),
+    ("inst_max_days_late", "installments_payments", "payment -> installment -> applicant",
+     "Maximum days between due date and last payment, early payments counted as 0",
+     NO_HISTORY_NULL + "; unpaid installments are left out"),
+    ("inst_paid_to_due_ratio", "installments_payments", "payment -> installment -> applicant",
+     "Total amount paid / total amount due", NO_HISTORY_NULL + "; unpaid installments count as paid 0"),
+    ("inst_late_share_12m", "installments_payments", "payment -> installment -> applicant",
+     "inst_late_share for installments due in the last 365 days (DAYS_INSTALMENT >= -365)",
+     NO_HISTORY_NULL + " or nothing was due in the window"),
+    ("inst_max_days_late_12m", "installments_payments", "payment -> installment -> applicant",
+     "inst_max_days_late for installments due in the last 365 days",
+     NO_HISTORY_NULL + " or nothing was due in the window"),
+    ("inst_paid_to_due_ratio_12m", "installments_payments", "payment -> installment -> applicant",
+     "inst_paid_to_due_ratio for installments due in the last 365 days",
+     NO_HISTORY_NULL + " or nothing was due in the window"),
+    ("inst_late_share_6m", "installments_payments", "payment -> installment -> applicant",
+     "inst_late_share for installments due in the last 180 days (DAYS_INSTALMENT >= -180)",
+     NO_HISTORY_NULL + " or nothing was due in the window"),
+    ("inst_max_days_late_6m", "installments_payments", "payment -> installment -> applicant",
+     "inst_max_days_late for installments due in the last 180 days",
+     NO_HISTORY_NULL + " or nothing was due in the window"),
+    ("inst_paid_to_due_ratio_6m", "installments_payments", "payment -> installment -> applicant",
+     "inst_paid_to_due_ratio for installments due in the last 180 days",
+     NO_HISTORY_NULL + " or nothing was due in the window"),
+
+    ("pos_mean_dpd", "POS_CASH_balance", "loan-month -> applicant",
+     "Mean SK_DPD (days past due) over all loan-months", NO_HISTORY_NULL),
+    ("pos_max_dpd", "POS_CASH_balance", "loan-month -> applicant",
+     "Maximum SK_DPD over all loan-months", NO_HISTORY_NULL),
+    ("pos_past_due_month_share", "POS_CASH_balance", "loan-month -> applicant",
+     "Share of loan-months with SK_DPD > 0", NO_HISTORY_NULL),
+    ("pos_months_history", "POS_CASH_balance", "loan-month -> applicant",
+     "Number of distinct months with POS or cash loan records", NO_HISTORY_ZERO),
+
+    ("cc_mean_utilization", "credit_card_balance", "card-month -> applicant",
+     "Mean of AMT_BALANCE / AMT_CREDIT_LIMIT_ACTUAL over card-months",
+     NO_HISTORY_NULL + "; months with a zero limit are left out"),
+    ("cc_min_payment_miss_share", "credit_card_balance", "card-month -> applicant",
+     "Share of card-months with a minimum due where AMT_PAYMENT_CURRENT < AMT_INST_MIN_REGULARITY "
+     "(no payment counts as 0)",
+     NO_HISTORY_NULL + "; also NULL if no minimum was ever due"),
+    ("cc_drawings_per_month", "credit_card_balance", "card-month -> applicant",
+     "Mean CNT_DRAWINGS_CURRENT per card-month", NO_HISTORY_NULL),
+]
+
+
+def markdown_cell(text):
+    """Make text safe for a markdown table cell."""
+    return str(text).replace("|", "/").replace("\u2026", "...").strip()
+
+
+def raw_column_rows(columns, null_share):
+    """Dictionary rows for raw application columns, using the Kaggle descriptions."""
+    descriptions = pd.read_csv(COLUMN_DESCRIPTIONS_PATH, encoding="windows-1252")
+    descriptions = descriptions[descriptions["Table"].str.startswith("application")]
+    description_of = dict(zip(descriptions["Row"], descriptions["Description"]))
+    # Raw columns are not imputed here: anything learned from data is fit inside CV folds later.
+    return [
+        (column, "application_train", APPLICANT_LEVEL,
+         RAW_COLUMN_NOTES.get(column, "") + markdown_cell(description_of[column]),
+         "Kept as NULL" if null_share[column] > 0 else "Never missing")
+        for column in columns
+    ]
+
+
+def write_feature_dictionary(con, path=DICTIONARY_PATH):
+    """Write the dictionary for every column of the features table and fail on any gap."""
+    null_share = summarize(con, "features").set_index("column_name")["null_percentage"]
+    table_columns = list(null_share.index)
+    engineered = {row[0]: row for row in ENGINEERED_FEATURES}
+
+    undocumented_raw = [c for c in table_columns if c not in engineered]
+    rows = raw_column_rows(undocumented_raw, null_share) + list(ENGINEERED_FEATURES)
+    documented = {row[0] for row in rows}
+    if documented != set(table_columns):
+        raise ValueError(f"dictionary and table differ: {documented ^ set(table_columns)}")
+
+    lines = [
+        "# Feature dictionary",
+        "",
+        "One row per column of data/processed/features.parquet (one row per applicant in application_train).",
+        "This file is rewritten by `python -m src.features`, so it always matches the table.",
+        "",
+        "- Raw application columns keep their original upper-case names and the Kaggle description.",
+        "- Engineered features are lower case. The prefix names the source: `bur_` bureau, `bb_` bureau_balance,",
+        "  `prev_` previous_application, `inst_` installments_payments, `pos_` POS_CASH_balance, `cc_` credit_card_balance.",
+        "- All DAYS_* inputs are negative days before the application date.",
+        "- No feature is derived from TARGET. SK_ID_CURR is the key and is never used as a predictor.",
+        "- \"Missing in train\" is the share of NULL values in the full application_train feature table.",
+        "",
+        "| Feature | Source table | Aggregation level | Definition | Missing policy | Missing in train |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, source, level, definition, missing_policy in rows:
+        lines.append(
+            f"| {name} | {source} | {level} | {markdown_cell(definition)} "
+            f"| {missing_policy} | {null_share[name]:.2f}% |"
+        )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"wrote {path.relative_to(PROJECT_ROOT)} ({len(rows)} columns)")
+
+
 if __name__ == "__main__":
     connection = build_features()
     save_features(connection)
+    write_feature_dictionary(connection)
