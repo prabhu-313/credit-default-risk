@@ -1,0 +1,29 @@
+# Python 3.13. Direct dependencies only, pinned to the tested versions.
+
+# Data layer
+duckdb==2.0.1
+pandas==3.1.2
+numpy==2.5.5
+pyarrow==26.0.1
+
+# Modelling and statistics
+scikit-learn==1.9.1
+scipy==1.18.1
+statsmodels==0.15.0
+lightgbm==4.7.0
+shap==0.54.1
+
+# Plots and app
+matplotlib==3.11.2
+streamlit==1.68.0
+
+# Notebooks
+jupyter==1.1.1
+ipykernel==7.4.0
+nbconvert==7.17.2
+
+# Tests
+pytest==9.2.0
+
+# Data download
+kaggle==2.2.5

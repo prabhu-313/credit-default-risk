@@ -1,0 +1,21 @@
+# Data and model artifacts stay local
+data/
+models/
+
+# Credentials
+kaggle.json
+
+# Environment
+.venv/
+
+# Python and Jupyter caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
