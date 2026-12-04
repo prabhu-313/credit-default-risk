@@ -54,3 +54,37 @@ Each entry records a choice made during the project and the reason for it.
 - **Rank (Spearman) correlations, not Pearson.** Several features have extreme tails that would dominate Pearson correlation. For the 150 by 150 feature matrix each column is ranked once and pairs are correlated on rows where both are present, a fast close stand-in for exact pairwise Spearman that is enough to find near-duplicates.
 - **No feature is dropped in this step.** Near-constant flags, duplicated building columns and highly correlated pairs are all kept. Dropping them is a screening choice, and screening is fitted inside each training fold in Step 3.
 - **Plot colours.** Blue for repaid and single-series charts, orange for defaulted, the same in every figure. The pair was checked for colour-blind separation; orange has low contrast on white, so every chart with two classes also has a legend and the class names in text.
+
+## Step 3: Baseline WOE scorecard
+
+- **WOEBinner (src/woe.py).** Up to 8 bins per numeric feature at the training quantiles (1/8 to 7/8). Repeated quantiles collapse, so counts and flags get fewer bins. Edges at or above the training maximum are dropped so the top bin is never empty, and the outer bins are open-ended so any future value falls into a stored bin. Missing values always have their own bin. transform() only reads the stored edges, levels and WOE tables.
+- **WOE = ln(share of bads / share of goods), with 0.5 added to the bad and good count of every bin.** The same smoothing for every feature avoids infinite WOE in a bin with no bads or no goods. Positive WOE means more risk, so all scorecard coefficients should be positive.
+- **A bin with no training rows gets WOE 0 (neutral).** This covers a missing bin when training had no NULLs and an empty "other" level. With nothing observed, the smoothing alone would invent a WOE from the overall bad to good ratio.
+- **Skipped columns: all missing, or one value with no missing rows.** A single value plus NULLs is kept, because present versus missing can still separate risk.
+- **Categorical levels below 1% of training rows, and levels unseen in training, map to "other"; NULL is its own "missing" bin.** The level list is learned inside each training fold.
+- **Candidate features fixed before any results.** All numeric columns except SK_ID_CURR, TARGET, fold, CODE_GENDER (policy) and HOUR_APPR_PROCESS_START and WEEKDAY_APPR_PROCESS_START (when the form was filled in, not a property of the applicant). Categoricals: education, income type, family status, housing type and contract type as listed in the brief, plus EMERGENCYSTATE_MODE (treated as yes, no, missing per the data quality log) and prev_last_decision (four levels, clear business meaning). ORGANIZATION_TYPE and OCCUPATION_TYPE are left to the challenger models: with many rare levels, a scorecard would mostly see "other".
+- **Screening inside each training fold, in this order:** IV at least 0.02; stability (IV at least 0.02 on each of the 4 saved folds that make up the training rows, bins kept fixed); WOE correlation at most 0.7 with any stronger feature already kept (greedy by IV); at most 20 features by IV; VIF at most 5 (drop the highest and recompute); sign check (drop the most negative coefficient and refit until all are positive). Thresholds are the usual rules of thumb for scorecards, not tuned on results.
+- **The cap of 20 features keeps the scorecard readable.** It removes 15 to 17 weak features per fold (IV 0.02 to 0.05). Step 4 shows whether a model without this limit does better.
+- **Leakage review (IV above 0.5).** Only ext_source_mean is flagged, with IV 0.600 to 0.609 across the five training folds. Kept: it is the plain average of EXT_SOURCE_1..3 from the application row (sql/application.sql), uses nothing from TARGET or from after the application, and each source alone has IV 0.15 to 0.32, so a higher IV for their average is expected. Its bad rate falls smoothly from 21.7% to 2.1% across its bins, and its AUC on its own is 0.717, not near-perfect separation.
+- **VIF step: no drops in any fold.** The correlation filter already removes near copies; in the reporting fit the largest VIF is 2.14, far below the limit of 5.
+- **Sign check drops, per fold (value is the coefficient that triggered the drop):**
+
+  | Fold | Feature | Coefficient | Reason |
+  |---|---|---|---|
+  | 0 | DAYS_BIRTH | -0.147 | negative coefficient |
+  | 1 | age_years | -0.216 | negative coefficient |
+  | 1 | AMT_CREDIT | -0.159 | negative coefficient |
+  | 2 | DAYS_BIRTH | -0.239 | negative coefficient |
+  | 2 | AMT_CREDIT | -0.200 | negative coefficient |
+  | 3 | DAYS_BIRTH | -0.272 | negative coefficient |
+  | 3 | AMT_CREDIT | -0.129 | negative coefficient |
+  | 4 | DAYS_BIRTH | -0.227 | negative coefficient |
+  | 4 | AMT_CREDIT | -0.148 | negative coefficient |
+  | all dev (reporting fit) | DAYS_BIRTH | -0.240 | negative coefficient |
+  | all dev (reporting fit) | AMT_CREDIT | -0.169 | negative coefficient |
+
+  Age (DAYS_BIRTH or its copy age_years, whichever survived the correlation filter) is predictive alone (IV 0.086), but its WOE correlates with years_employed (0.54), income type (0.50, pensioners) and the external scores, which carry its effect; what is left points the wrong way. AMT_CREDIT overlaps with AMT_GOODS_PRICE (the loan mostly pays for the goods). In fold 0 AMT_CREDIT was removed earlier by the size cap. Both stay available to the challenger models, and age is still checked in the fairness step.
+- **The scorecard is fitted on the whole development set for reporting only.** IV, coefficients, intervals, VIF and points come from this fit; its quality is judged by the out-of-fold results. Same procedure, still no holdout.
+- **Bad rate trend per bin is a diagnostic, not a filter.** Of the 17 numeric features in the reporting scorecard, 11 move steadily, 4 reverse once, and annuity_to_credit (5 direction changes) and AMT_GOODS_PRICE (3) are not monotonic. Bins are not merged by hand at this stage; Step 4 compares against models that handle non-linear shapes directly.
+- **Points scaling.** 600 points at 50:1 good:bad odds, 20 points to double the odds. The intercept and offset are shared equally across features so a score is the sum of bin points; checked to match the model probability to within 1e-12 points.
+- **Out-of-fold predictions saved to data/processed/oof_scorecard.csv** (SK_ID_CURR, fold, prob) for model comparison and calibration in Steps 4 and 5.
