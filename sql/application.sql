@@ -1,4 +1,4 @@
-﻿-- Application features: one row per applicant from application_train.
+-- Application features: one row per applicant from application_train.
 -- All raw columns are kept; DAYS_EMPLOYED is cleaned in place and new ratios are added.
 
 CREATE OR REPLACE TABLE application_features AS
