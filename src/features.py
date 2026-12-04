@@ -5,13 +5,16 @@ The final join puts them onto the application table and the result is saved
 as data/processed/features.parquet.
 
 Run from the project root:  python -m src.features
-That also rewrites docs/feature_dictionary.md, so the dictionary always matches the table.
+That also creates (or checks) the holdout split and rewrites docs/feature_dictionary.md,
+so the dictionary always matches the table.
 """
 
 from pathlib import Path
 
 import duckdb
 import pandas as pd
+
+from src.split import ensure_split, load_development_set
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
@@ -77,13 +80,6 @@ def check_one_row_per_applicant(con, table, expected_rows=None):
     if expected_rows is not None and rows != expected_rows:
         raise ValueError(f"{table}: {rows} rows, expected {expected_rows}")
     return rows
-
-
-def summarize(con, table):
-    """Min, max, mean and null share per column, to spot implausible values."""
-    return con.sql(
-        f"SELECT column_name, min, max, avg, null_percentage FROM (SUMMARIZE {table})"
-    ).df()
 
 
 def default_rate(con, table):
@@ -288,9 +284,18 @@ def raw_column_rows(columns, null_share):
     ]
 
 
-def write_feature_dictionary(con, path=DICTIONARY_PATH):
+def development_null_share():
+    """Percent of NULLs per column, measured on the development set only.
+
+    Only the development set is described, so the holdout stays unexamined.
+    """
+    dev = load_development_set().drop(columns="fold")
+    return dev.isna().mean() * 100
+
+
+def write_feature_dictionary(path=DICTIONARY_PATH):
     """Write the dictionary for every column of the features table and fail on any gap."""
-    null_share = summarize(con, "features").set_index("column_name")["null_percentage"]
+    null_share = development_null_share()
     table_columns = list(null_share.index)
     engineered = {row[0]: row for row in ENGINEERED_FEATURES}
 
@@ -311,9 +316,10 @@ def write_feature_dictionary(con, path=DICTIONARY_PATH):
         "  `prev_` previous_application, `inst_` installments_payments, `pos_` POS_CASH_balance, `cc_` credit_card_balance.",
         "- All DAYS_* inputs are negative days before the application date.",
         "- No feature is derived from TARGET. SK_ID_CURR is the key and is never used as a predictor.",
-        "- \"Missing in train\" is the share of NULL values in the full application_train feature table.",
+        "- \"Missing in dev\" is the share of NULL values in the development set (the 80% of application_train",
+        "  outside the holdout). The holdout is not examined until the final evaluation.",
         "",
-        "| Feature | Source table | Aggregation level | Definition | Missing policy | Missing in train |",
+        "| Feature | Source table | Aggregation level | Definition | Missing policy | Missing in dev |",
         "|---|---|---|---|---|---|",
     ]
     for name, source, level, definition, missing_policy in rows:
@@ -328,4 +334,6 @@ def write_feature_dictionary(con, path=DICTIONARY_PATH):
 if __name__ == "__main__":
     connection = build_features()
     save_features(connection)
-    write_feature_dictionary(connection)
+    # The dictionary reports missing shares on the development set, so the split must exist first.
+    ensure_split()
+    write_feature_dictionary()
