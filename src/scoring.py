@@ -319,6 +319,33 @@ def save_scoring_examples(path=SCORING_EXAMPLES_PATH, n_per_decision=9, seed=SEE
     return examples
 
 
+def apply_edits(rows, income, credit):
+    """A copy of rows with a new income and credit amount, and every feature built on them.
+
+    Used by the app, where a user changes the two amounts of one applicant.
+    The four application ratios are recomputed with the rules of
+    sql/application.sql, including NULLIF: a zero denominator gives a missing
+    ratio, not an error. The annuity is scaled with the credit amount, which
+    keeps the loan's term and rate as they were; leaving it fixed would quietly
+    describe a different loan. The goods price is what is being bought, so it
+    stays as it was.
+    """
+    edited = rows.copy()
+    old_credit = edited["AMT_CREDIT"].replace(0, np.nan)
+    edited["AMT_ANNUITY"] = edited["AMT_ANNUITY"] * (credit / old_credit)
+    edited["AMT_INCOME_TOTAL"] = float(income)
+    edited["AMT_CREDIT"] = float(credit)
+
+    def ratio(numerator, denominator):
+        return edited[numerator] / edited[denominator].replace(0, np.nan)   # NULLIF(denominator, 0)
+
+    edited["credit_to_income"] = ratio("AMT_CREDIT", "AMT_INCOME_TOTAL")
+    edited["annuity_to_income"] = ratio("AMT_ANNUITY", "AMT_INCOME_TOTAL")
+    edited["credit_to_goods_price"] = ratio("AMT_CREDIT", "AMT_GOODS_PRICE")
+    edited["annuity_to_credit"] = ratio("AMT_ANNUITY", "AMT_CREDIT")
+    return edited
+
+
 def load_scoring_examples(path=SCORING_EXAMPLES_PATH):
     """(feature rows, expected output) of the saved scoring examples, indexed by applicant."""
     examples = pd.read_parquet(path).set_index(ID)
