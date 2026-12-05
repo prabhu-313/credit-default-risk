@@ -109,8 +109,10 @@ def load_development_set(path=FEATURES_PATH):
 def load_holdout_set(path=FEATURES_PATH):
     """The feature table restricted to the holdout applicants.
 
-    Called only by the single holdout run (src/scoring.py, run_holdout_once),
-    after the model, calibration and cutoff are frozen.
+    Scored only once, by the holdout run (src/scoring.py, run_holdout_once),
+    after the model, calibration and cutoff were frozen. Afterwards the rows
+    are read only to explain and reproduce those saved results (Step 7
+    diagnostics, scoring examples, regression tests), never to change anything.
     """
     holdout_ids, _ = load_split()
     features = pd.read_parquet(path)
