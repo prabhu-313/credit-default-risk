@@ -88,3 +88,55 @@ Each entry records a choice made during the project and the reason for it.
 - **Bad rate trend per bin is a diagnostic, not a filter.** Of the 17 numeric features in the reporting scorecard, 11 move steadily, 4 reverse once, and annuity_to_credit (5 direction changes) and AMT_GOODS_PRICE (3) are not monotonic. Bins are not merged by hand at this stage; Step 4 compares against models that handle non-linear shapes directly.
 - **Points scaling.** 600 points at 50:1 good:bad odds, 20 points to double the odds. The intercept and offset are shared equally across features so a score is the sum of bin points; checked to match the model probability to within 1e-12 points.
 - **Out-of-fold predictions saved to data/processed/oof_scorecard.csv** (SK_ID_CURR, fold, prob) for model comparison and calibration in Steps 4 and 5.
+
+
+## Step 4: Challenger models
+
+- **Same folds for every model.** All challengers use the saved 5 development folds and the shared loop cross_validate_model() in src/models.py; each fold model sees only the other four folds. The scorecard is not refitted: its Step 3 OOF predictions are read from oof_scorecard.csv and checked to have exactly the saved fold of every development applicant.
+- **Inputs: the scorecard's exclusion list, applied to everything.** SK_ID_CURR, TARGET, fold, CODE_GENDER (policy) and the two form-timing columns (HOUR_APPR_PROCESS_START, WEEKDAY_APPR_PROCESS_START) are never inputs. That leaves 148 numeric and 15 categorical columns. Unlike the scorecard, the challengers get every categorical, including ORGANIZATION_TYPE (58 levels) and OCCUPATION_TYPE.
+- **Categoricals are converted to text with one missing marker.** EMERGENCYSTATE_MODE holds True, False and None; as text it becomes "True", "False" and missing, the same as every other categorical.
+- **Logistic regression preprocessing, fitted inside the fold as one scikit-learn Pipeline:**
+  - Numeric columns are clipped at the training 1st and 99th percentiles, then median imputed with a missing flag for every column that had NULLs in training, then standardized.
+  - Clipping replaces a log transform: it needs no sign assumptions (several features can be negative) and stops a few extreme values (utilization, days past due) from dominating a linear fit.
+  - Categoricals are one-hot encoded with NULL as its own level. Levels under 0.5% of training rows, and levels unseen in training, share one "infrequent" column.
+  - L2 penalty, lbfgs solver.
+- **LightGBM categoricals.** Levels are learned on the rows the model is fitted on and stored with the model (CategoryLevels). An unseen level at scoring time becomes missing rather than borrowing another level's code. LightGBM's own minimum of 100 rows per category split handles rare levels, so no manual merging.
+- **Early stopping on its own slice.** Inside each training fold a stratified 15% slice (seed 42) is held back. The model is fitted on the other 85% and stops when AUC on the slice has not improved for 100 rounds. The scored fold is never used for the tree count.
+- **Base LightGBM settings, set before tuning, as common starting values for a table of this size:**
+  - learning rate 0.05
+  - 31 leaves, at least 100 rows per leaf (about 8 defaults)
+  - 50% of features per tree, 80% of rows per tree
+  - L2 regularization 1
+  - deterministic training with seed 42
+- **Light tuning, chosen by mean out-of-fold AUC over the 5 folds:**
+
+  | Model | Setting | OOF AUC mean | Std | Chosen |
+  |---|---|---|---|---|
+  | Logistic | C = 0.01 | 0.7649 | 0.0018 | yes |
+  | Logistic | C = 0.1 | 0.7647 | 0.0018 | |
+  | Logistic | C = 1.0 | 0.7646 | 0.0017 | |
+  | LightGBM, 31 leaves | no class weighting | 0.7770 | 0.0011 | yes |
+  | LightGBM, 31 leaves | scale_pos_weight = goods/bads | 0.7755 | 0.0011 | |
+  | LightGBM, unweighted | 15 leaves (617 trees on average) | 0.7771 | 0.0011 | yes |
+  | LightGBM, unweighted | 31 leaves (354 trees) | 0.7770 | 0.0011 | |
+  | LightGBM, unweighted | 63 leaves (262 trees) | 0.7760 | 0.0014 | |
+
+  All differences within a model type are at or below the fold standard deviation, so the settings matter little. The rule (best mean OOF AUC) was applied as is.
+- **Class weighting off.** It was slightly worse out of fold (0.7755 against 0.7770). It would also have pushed every probability upward, which calibration would then have to undo. The weighted run's OOF predictions are saved as oof_lightgbm_weighted.csv for reference.
+- **Selection on OOF is mildly optimistic.** Eight settings were compared on the same folds, so the winners' OOF AUC is a slightly favourable estimate. The single holdout run in Step 5 is the unbiased check.
+- **Result:**
+
+  | Model | AUC mean | Std |
+  |---|---|---|
+  | Dummy | 0.500 | 0.000 |
+  | Scorecard | 0.749 | 0.003 |
+  | Logistic | 0.765 | 0.002 |
+  | LightGBM | 0.777 | 0.001 |
+
+  The order is the same in every fold. Nothing is near 0.90, and the top LightGBM features by gain (the external scores, annuity to credit, credit to goods price, utilization, late installments) are the ones the scorecard already found, so there is no sign of leakage.
+- **Final tree count: the mean of the five fold best iterations, rounded (700, 981, 502, 425 and 477, giving 617).** The final model is trained on all 246,008 development rows, so no slice is left for early stopping. Each fold model was fitted on 68% of the development set (80% times 85%). With more data the best tree count usually grows a little, so 617 is, if anything, slightly conservative. This is kept simple rather than scaled.
+- **Saved artifacts (models/ is not committed):**
+  - models/lightgbm_final.joblib holds the fitted model, its category levels and its ordered list of 163 features.
+  - models/lightgbm_final.json holds the version tag lightgbm-v1, the tree count, the fold best iterations, the parameters, the features and the category levels.
+  - OOF predictions for every model are in data/processed/oof_{dummy,logistic,scorecard,lightgbm,lightgbm_weighted}.csv.
+- **Gain importance is the mean over the five fold models, each counted up to its early-stopping tree.** It shows where the trees split, not the direction of an effect; that is left to SHAP in Step 7.

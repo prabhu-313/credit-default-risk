@@ -599,16 +599,19 @@ def plot_gain_importance(importance, top=20):
     shown = importance.head(top).iloc[::-1]   # largest at the top of the chart
     fig, ax = plt.subplots(figsize=(9, 6.5))
     ax.barh(shown.index, shown["share"], height=0.7, color=explore.REPAID_COLOR)
+    # Whole-percent ticks every 2 points, so no two ticks round to the same label.
+    ax.xaxis.set_major_locator(plt.matplotlib.ticker.MultipleLocator(0.02))
     ax.xaxis.set_major_formatter(plt.matplotlib.ticker.PercentFormatter(1.0, decimals=0))
     ax.set_xlabel("Share of total gain (mean of the 5 fold models)")
-    ax.set_title(f"LightGBM: top {top} features by gain", loc="left", color=explore.TEXT_COLOR)
+    ax.set_title(f"LightGBM top {top} features by gain: the external scores lead",
+                 loc="left", color=explore.TEXT_COLOR)
     explore._style_axes(ax)
     ax.grid(axis="y", visible=False)
     ax.tick_params(axis="y", labelsize=9)
     return explore._save(fig, "lightgbm_gain_importance.png")
 
 
-def save_lightgbm(model, class_weight, overrides, fold_iterations):
+def save_lightgbm(model, class_weight, fold_iterations):
     """Save the final model and a readable summary of it (models/ is not committed)."""
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, LIGHTGBM_PATH)
