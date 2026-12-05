@@ -5,14 +5,17 @@ The final join puts them onto the application table and the result is saved
 as data/processed/features.parquet.
 
 Run from the project root:  python -m src.features
-That also creates (or checks) the holdout split and rewrites docs/feature_dictionary.md,
+(add --test to build data/processed/features_test.parquet from application_test.csv instead).
+The default run also creates (or checks) the holdout split and rewrites docs/feature_dictionary.md,
 so the dictionary always matches the table.
 """
 
+import sys
 from pathlib import Path
 
 import duckdb
 import pandas as pd
+import pyarrow.parquet as pq
 
 from src.split import ensure_split, load_development_set
 
@@ -21,6 +24,7 @@ RAW_DIR = PROJECT_ROOT / "data" / "raw"
 SQL_DIR = PROJECT_ROOT / "sql"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 FEATURES_PATH = PROCESSED_DIR / "features.parquet"
+FEATURES_TEST_PATH = PROCESSED_DIR / "features_test.parquet"
 COLUMN_DESCRIPTIONS_PATH = RAW_DIR / "HomeCredit_columns_description.csv"
 DICTIONARY_PATH = PROJECT_ROOT / "docs" / "feature_dictionary.md"
 
@@ -95,9 +99,13 @@ def check_left_join_keeps_rows(con, table, expected_rows):
         raise ValueError(f"joining {table}: {rows} rows, expected {expected_rows}")
 
 
-def build_features():
-    """Run every SQL file and the final join, checking each step. Returns the connection."""
-    con = connect()
+def build_features(application_csv="application_train.csv", has_label=True):
+    """Run every SQL file and the final join, checking each step. Returns the connection.
+
+    The same SQL builds the unlabelled application_test table (has_label=False),
+    which only skips the default-rate check: there is no TARGET to compare.
+    """
+    con = connect(application_csv)
     for name in FEATURE_SQL_FILES:
         run_sql_file(con, name)
         table = f"{name}_features"
@@ -112,6 +120,8 @@ def build_features():
     run_sql_file(con, "final_join")
     rows = check_one_row_per_applicant(con, "features", expected_rows=application_rows)
     print(f"features: {rows:,} rows, one per applicant, same as the application table")
+    if not has_label:
+        return con
 
     raw_rate, final_rate = default_rate(con, "raw_application"), default_rate(con, "features")
     if raw_rate != final_rate:
@@ -123,7 +133,34 @@ def build_features():
 def save_features(con, path=FEATURES_PATH):
     path.parent.mkdir(parents=True, exist_ok=True)
     con.sql(f"COPY features TO '{path.as_posix()}' (FORMAT parquet)")
-    print(f"saved {path.relative_to(PROJECT_ROOT)}")
+    shown = path.relative_to(PROJECT_ROOT) if path.is_relative_to(PROJECT_ROOT) else path
+    print(f"saved {shown}")
+
+
+def check_test_matches_train(test_path=FEATURES_TEST_PATH, train_path=FEATURES_PATH):
+    """The test table must have the training columns, minus TARGET, with the same types.
+
+    Read from parquet metadata only, so no rows of either table are loaded.
+    """
+    train_schema = pq.read_schema(train_path)
+    test_schema = pq.read_schema(test_path)
+    expected = [(f.name, f.type) for f in train_schema if f.name != "TARGET"]
+    actual = [(f.name, f.type) for f in test_schema]
+    if actual != expected:
+        differences = set(actual) ^ set(expected)
+        raise ValueError(f"test features differ from training features: {sorted(map(str, differences))[:10]}")
+    print(f"test columns match training columns minus TARGET ({len(actual)} columns, same types)")
+
+
+def build_test_features(path=FEATURES_TEST_PATH):
+    """The application_test feature table, for the population shift check only.
+
+    Built with exactly the same SQL as the training table. It has no label and
+    is never used to fit or choose anything.
+    """
+    con = build_features("application_test.csv", has_label=False)
+    save_features(con, path)
+    check_test_matches_train(path)
 
 
 # ---------------------------------------------------------------------------
@@ -332,6 +369,9 @@ def write_feature_dictionary(path=DICTIONARY_PATH):
 
 
 if __name__ == "__main__":
+    if "--test" in sys.argv:
+        build_test_features()
+        sys.exit()
     connection = build_features()
     save_features(connection)
     # The dictionary reports missing shares on the development set, so the split must exist first.
