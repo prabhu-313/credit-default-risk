@@ -12,6 +12,7 @@ scipy==1.18.1
 statsmodels==0.15.0
 lightgbm==4.7.0
 shap==0.54.1
+joblib==1.6.0
 
 # Plots and app
 matplotlib==3.11.2
