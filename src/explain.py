@@ -95,6 +95,123 @@ def reason_codes(scorer, frame, n=3, explainer=None):
 
 
 # ---------------------------------------------------------------------------
+# Grouped reason codes, as shown to an applicant
+# ---------------------------------------------------------------------------
+# Several features often describe the same thing (three external scores and
+# their mean, minimum and product). Listed one by one, such variants fill all
+# three reason slots with one idea. Summing SHAP values within a group gives
+# one reason per idea, with the group's full weight. SHAP values add up, so a
+# group's sum is exactly that group's share of the log-odds.
+
+def _rule(names=(), prefixes=(), suffixes=()):
+    return {"names": frozenset(names), "prefixes": tuple(prefixes), "suffixes": tuple(suffixes)}
+
+
+def _matches(rule, feature):
+    return (feature in rule["names"] or feature.startswith(rule["prefixes"])
+            or feature.endswith(rule["suffixes"]))
+
+
+# (plain-language label, which features belong to it). Every model feature must
+# match exactly one rule; tests check this against the frozen feature list.
+REASON_GROUPS = [
+    ("External credit scores", _rule(
+        ["EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3",
+         "ext_source_mean", "ext_source_min", "ext_source_product"])),
+    ("Age", _rule(["DAYS_BIRTH", "age_years"])),
+    ("Length of employment", _rule(["DAYS_EMPLOYED", "years_employed", "days_employed_anomaly_flag"])),
+    ("Income type, occupation and employer", _rule(["NAME_INCOME_TYPE", "OCCUPATION_TYPE", "ORGANIZATION_TYPE"])),
+    ("Loan size and terms", _rule(
+        ["AMT_CREDIT", "AMT_ANNUITY", "AMT_GOODS_PRICE", "credit_to_goods_price",
+         "annuity_to_credit", "NAME_CONTRACT_TYPE"])),
+    ("Repayments relative to income", _rule(["AMT_INCOME_TOTAL", "credit_to_income", "annuity_to_income"])),
+    ("Education", _rule(["NAME_EDUCATION_TYPE"])),
+    ("Family and household", _rule(["CNT_CHILDREN", "CNT_FAM_MEMBERS", "NAME_FAMILY_STATUS", "NAME_TYPE_SUITE"])),
+    ("Home and car ownership", _rule(["FLAG_OWN_CAR", "OWN_CAR_AGE", "FLAG_OWN_REALTY", "NAME_HOUSING_TYPE"])),
+    # Building statistics of the applicant's residence come as _AVG, _MODE and _MEDI variants.
+    ("Residence building details", _rule(suffixes=["_AVG", "_MODE", "_MEDI"])),
+    ("Region and address", _rule(
+        ["REGION_POPULATION_RELATIVE", "REGION_RATING_CLIENT", "REGION_RATING_CLIENT_W_CITY",
+         "REG_REGION_NOT_LIVE_REGION", "REG_REGION_NOT_WORK_REGION", "LIVE_REGION_NOT_WORK_REGION",
+         "REG_CITY_NOT_LIVE_CITY", "REG_CITY_NOT_WORK_CITY", "LIVE_CITY_NOT_WORK_CITY"])),
+    ("Contact details and record dates", _rule(
+        ["FLAG_MOBIL", "FLAG_EMP_PHONE", "FLAG_WORK_PHONE", "FLAG_CONT_MOBILE", "FLAG_PHONE", "FLAG_EMAIL",
+         "contact_count", "DAYS_REGISTRATION", "DAYS_ID_PUBLISH", "DAYS_LAST_PHONE_CHANGE"])),
+    ("Documents provided", _rule(["document_count"], prefixes=["FLAG_DOCUMENT_"])),
+    ("Defaults in social circle", _rule(suffixes=["_SOCIAL_CIRCLE"])),
+    ("Recent credit bureau enquiries", _rule(prefixes=["AMT_REQ_CREDIT_BUREAU_"])),
+    ("Credit bureau: overdue history", _rule(
+        ["bur_max_days_overdue", "bur_total_overdue", "bb_late_month_share", "bb_worst_status"])),
+    ("Credit bureau: existing loans and debt", _rule(
+        ["bur_loan_count", "bur_active_count", "bur_total_debt", "bur_active_utilization",
+         "bur_loans_last_12m", "bur_closed_share", "bb_months_history"])),
+    ("Previous applications with Home Credit", _rule(prefixes=["prev_"])),
+    ("Instalment repayment record", _rule(prefixes=["inst_"])),
+    ("Arrears on point-of-sale and cash loans", _rule(prefixes=["pos_"])),
+    ("Credit card use", _rule(prefixes=["cc_"])),
+]
+REASON_LABELS = [label for label, _ in REASON_GROUPS]
+
+# Grouped and ungrouped contributions must agree to rounding error.
+GROUPING_TOLERANCE = 1e-9
+
+
+def matching_groups(feature, groups=REASON_GROUPS):
+    """Labels of every group whose rule matches the feature (should be exactly one)."""
+    return [label for label, rule in groups if _matches(rule, feature)]
+
+
+def reason_group(feature, groups=REASON_GROUPS):
+    """The plain-language group of one feature.
+
+    A feature without a group is an error, not a silent "other": a new
+    feature has to be given a label on purpose before it can be a reason.
+    """
+    labels = matching_groups(feature, groups)
+    if len(labels) != 1:
+        raise KeyError(f"{feature!r} matches {len(labels)} reason groups ({labels}); it must match exactly one")
+    return labels[0]
+
+
+def group_contributions(contributions, groups=REASON_GROUPS):
+    """SHAP contributions summed within each reason group, one column per group.
+
+    Checks per row that the grouped total equals the feature total, so no
+    feature can be lost or counted twice by the grouping.
+    """
+    labels = [reason_group(feature, groups) for feature in contributions.columns]
+    order = [label for label, _ in groups if label in labels]
+    grouped = contributions.T.groupby(labels).sum().T[order]
+    gap = (grouped.sum(axis=1) - contributions.sum(axis=1)).abs().max()
+    if gap > GROUPING_TOLERANCE:
+        raise ValueError(f"grouped contributions do not add up to the feature contributions (gap {gap:.2e})")
+    return grouped
+
+
+def top_reasons(grouped, n=3):
+    """Up to n group labels per row that raised the risk, largest first.
+
+    Only groups with a positive total count: a group whose features lowered
+    the risk overall is not a reason for rejection, even if one member pushed
+    up. Ties keep the order of REASON_GROUPS. Returns columns reason_1..n,
+    None where a row has fewer than n such groups.
+    """
+    columns = [f"reason_{rank}" for rank in range(1, n + 1)]
+    rows = []
+    for _, row in grouped.iterrows():
+        up = row[row > 0].sort_values(ascending=False, kind="stable").head(n)
+        labels = list(up.index)
+        rows.append(labels + [None] * (n - len(labels)))
+    return pd.DataFrame(rows, index=grouped.index, columns=columns, dtype=object)
+
+
+def grouped_reason_codes(scorer, frame, n=3, explainer=None):
+    """Top n grouped reasons (risk-raising groups) for each row of frame."""
+    contributions, _, _ = shap_values(scorer, frame, explainer)
+    return top_reasons(group_contributions(contributions), n)
+
+
+# ---------------------------------------------------------------------------
 # Plain words for one applicant
 # ---------------------------------------------------------------------------
 
