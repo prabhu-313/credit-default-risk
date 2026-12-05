@@ -90,3 +90,49 @@ def test_bootstrap_interval_contains_estimate_and_is_reproducible(calibrated_sam
     assert first == second
     assert first["ci_low"] < first["estimate"] < first["ci_high"]
     assert first["ci_high"] - first["ci_low"] < 0.05
+
+
+def test_paired_bootstrap_matches_direct_metrics(calibrated_sample):
+    y, prob = calibrated_sample
+    noisy = np.clip(prob + np.random.default_rng(SEED).normal(0, 0.05, prob.size), 0, 1)
+    table = evaluate.paired_bootstrap(y, {"good": prob, "noisy": noisy}, n=50)
+    assert table.loc[("good", "roc_auc"), "estimate"] == pytest.approx(roc_auc_score(y, prob))
+    assert table.loc[("good", "ks"), "estimate"] == pytest.approx(evaluate.ks_statistic(y, prob))
+    gap = table.loc[("difference", "roc_auc")]
+    assert gap["estimate"] == pytest.approx(roc_auc_score(y, prob) - roc_auc_score(y, noisy))
+    assert (table["ci_low"] <= table["estimate"]).all() and (table["estimate"] <= table["ci_high"]).all()
+
+
+def test_breakeven_cutoff():
+    assert evaluate.breakeven_cutoff(0.10, 0.60) == pytest.approx(1 / 7)
+    # At the break-even probability, expected profit per unit of credit is zero.
+    p = evaluate.breakeven_cutoff(0.12, 0.70)
+    assert (1 - p) * 0.12 - p * 0.70 == pytest.approx(0)
+
+
+def test_loan_profit_by_hand():
+    y = np.array([0, 1, 0, 1])
+    credit = np.array([100.0, 200.0, 300.0, 400.0])
+    approve = np.array([True, True, False, False])
+    profit = evaluate.loan_profit(y, credit, approve, margin=0.1, loss=0.6)
+    np.testing.assert_allclose(profit, [10.0, -120.0, 0.0, 0.0])
+    summary = evaluate.policy_summary(y, credit, approve, 0.1, 0.6)
+    assert summary["approval_rate"] == 0.5 and summary["default_rate_approved"] == 0.5
+    assert summary["profit"] == pytest.approx(-110.0)
+    assert summary["profit_per_loan"] == pytest.approx(0.1 - 0.6)
+
+
+def test_formula_cutoff_is_near_profit_maximum_for_calibrated_scores(calibrated_sample):
+    y, prob = calibrated_sample
+    credit = np.ones(len(y))
+    cutoffs = np.round(np.arange(0.02, 0.40, 0.005), 3)
+    curve = evaluate.profit_curve(y, prob, credit, 0.1, 0.6, cutoffs)
+    assert abs(curve["profit"].idxmax() - 1 / 7) < 0.03
+
+
+def test_random_approval_uses_the_given_count(calibrated_sample):
+    y, _ = calibrated_sample
+    draws = evaluate.random_approval(y, np.ones(len(y)), 1_000, 0.1, 0.6, draws=20)
+    assert np.allclose(draws["approval_rate"], 1_000 / len(y))
+    # Random approval keeps roughly the overall default rate.
+    assert draws["default_rate_approved"].mean() == pytest.approx(y.mean(), abs=0.01)

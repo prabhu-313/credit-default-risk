@@ -2,7 +2,8 @@
 
 Everything here takes plain arrays, so the same functions serve the
 development out-of-fold predictions (Step 5) and the single holdout run
-(Step 6).
+(Step 6). Step 6 adds the business side: the break-even cutoff, the profit
+of an approval policy and the baselines it is compared with.
 """
 
 import matplotlib.pyplot as plt
@@ -11,7 +12,7 @@ import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (average_precision_score, brier_score_loss, log_loss,
-                             roc_auc_score, roc_curve)
+                             auc, roc_auc_score, roc_curve)
 
 from src import explore
 from src.split import LABEL, SEED
@@ -180,11 +181,146 @@ def bootstrap_ci(y, prob, metric, n=N_BOOTSTRAP, seed=SEED, level=0.95):
     return {"estimate": metric(y, prob), "ci_low": low, "ci_high": high}
 
 
+def _bootstrap_metrics(y, prob):
+    """AUC, Gini, KS, PR-AUC and Brier, with AUC and KS read off one ROC curve."""
+    fpr, tpr, _ = roc_curve(y, prob)
+    roc_auc = auc(fpr, tpr)
+    return {"roc_auc": roc_auc, "gini": 2 * roc_auc - 1, "ks": float(np.max(tpr - fpr)),
+            "pr_auc": average_precision_score(y, prob), "brier": float(np.mean((prob - y) ** 2))}
+
+
+def paired_bootstrap(y, predictions, n=N_BOOTSTRAP, seed=SEED, level=0.95):
+    """Point estimates and percentile intervals for several models on the same resampled rows.
+
+    Every draw resamples applicants once and scores every model on that same
+    sample, so the interval of the difference between two models is not
+    widened by independent noise in each. Returns one row per (model, metric)
+    and, with exactly two models, a "difference" row (first minus second).
+    """
+    y = np.asarray(y)
+    predictions = {name: np.asarray(prob) for name, prob in predictions.items()}
+    names = list(predictions)
+    rng = np.random.default_rng(seed)
+    draws = {name: [] for name in names}
+    for _ in range(n):
+        rows = rng.integers(0, len(y), len(y))
+        for name in names:
+            draws[name].append(_bootstrap_metrics(y[rows], predictions[name][rows]))
+    draws = {name: pd.DataFrame(values) for name, values in draws.items()}
+    estimates = {name: pd.Series(_bootstrap_metrics(y, predictions[name])) for name in names}
+    if len(names) == 2:
+        first, second = names
+        draws["difference"] = draws[first] - draws[second]
+        estimates["difference"] = estimates[first] - estimates[second]
+
+    tail = (1 - level) / 2
+    rows = []
+    for name, table in draws.items():
+        for metric in table.columns:
+            rows.append({"model": name, "metric": metric, "estimate": estimates[name][metric],
+                         "ci_low": table[metric].quantile(tail), "ci_high": table[metric].quantile(1 - tail)})
+    return pd.DataFrame(rows).set_index(["model", "metric"])
+
+
+# ---------------------------------------------------------------------------
+# Business policy
+# ---------------------------------------------------------------------------
+# Profit model (assumptions, not data): a repaid loan earns margin m times the
+# credit amount over its life; a defaulted loan loses L times the credit
+# amount. Rejected applicants earn and lose nothing.
+
+MARGIN = 0.10   # assumed lifetime margin on a repaid loan, share of the credit amount
+LOSS = 0.60     # assumed loss given default, share of the credit amount
+# What-if pairs for the sensitivity table: tighter, base and wider economics.
+SENSITIVITY_ASSUMPTIONS = [(0.08, 0.50), (0.10, 0.60), (0.12, 0.70)]
+
+def breakeven_cutoff(margin, loss):
+    """The default probability at which approving a loan is worth exactly zero.
+
+    Expected profit per unit of credit is (1 - p) * m - p * L, which is zero
+    at p = m / (m + L). Approve below it, reject at or above it. The credit
+    amount cancels out, so the cutoff is the same for every loan size.
+    """
+    return margin / (margin + loss)
+
+
+def loan_profit(y, credit, approve, margin, loss):
+    """Realized profit of each loan under a policy: zero where rejected."""
+    y, credit, approve = np.asarray(y), np.asarray(credit, dtype=float), np.asarray(approve, dtype=bool)
+    return np.where(approve, credit * np.where(y == 1, -loss, margin), 0.0)
+
+
+def policy_summary(y, credit, approve, margin, loss):
+    """Approval rate, default rate among approved and profit, in currency and per loan."""
+    y, approve = np.asarray(y), np.asarray(approve, dtype=bool)
+    approved = approve.sum()
+    return {
+        "approval_rate": approve.mean(),
+        "default_rate_approved": y[approve].mean() if approved else np.nan,
+        "profit": loan_profit(y, credit, approve, margin, loss).sum(),
+        # The same policy with every loan counted as one unit of credit.
+        "profit_per_loan": loan_profit(y, np.ones(len(y)), approve, margin, loss).sum(),
+    }
+
+
+def profit_curve(y, prob, credit, margin, loss, cutoffs):
+    """Policy results for each candidate cutoff: approve when prob < cutoff."""
+    prob = np.asarray(prob)
+    rows = [{"cutoff": c, **policy_summary(y, credit, prob < c, margin, loss)} for c in cutoffs]
+    return pd.DataFrame(rows).set_index("cutoff")
+
+
+def random_approval(y, credit, n_approved, margin, loss, draws=N_BOOTSTRAP, seed=SEED):
+    """Approve exactly n_approved applicants at random, many times.
+
+    This is what the same approval rate would give without a model. Returns
+    one row per draw.
+    """
+    rng = np.random.default_rng(seed)
+    rows = []
+    for _ in range(draws):
+        approve = np.zeros(len(y), dtype=bool)
+        approve[rng.choice(len(y), n_approved, replace=False)] = True
+        rows.append(policy_summary(y, credit, approve, margin, loss))
+    return pd.DataFrame(rows)
+
+
+def policy_table(y, prob, credit, cutoff, margin, loss, draws=N_BOOTSTRAP, seed=SEED):
+    """Approve everyone, random approval at the model's rate, and the model cutoff.
+
+    For the random policy the mean over the draws is reported, with the 2.5th
+    and 97.5th percentiles of profit to show how much luck alone can move it.
+    """
+    y, prob = np.asarray(y), np.asarray(prob)
+    model_approve = prob < cutoff
+    random = random_approval(y, credit, int(model_approve.sum()), margin, loss, draws, seed)
+    table = pd.DataFrame({
+        "approve everyone": policy_summary(y, credit, np.ones(len(y), dtype=bool), margin, loss),
+        "random, same rate": random.mean(),
+        "model cutoff": policy_summary(y, credit, model_approve, margin, loss),
+    }).T
+    table["profit_low"] = [np.nan, random["profit"].quantile(0.025), np.nan]
+    table["profit_high"] = [np.nan, random["profit"].quantile(0.975), np.nan]
+    return table
+
+
+def sensitivity_table(y, prob, credit, assumptions):
+    """For each (margin, loss) pair: its formula cutoff and the policy it gives."""
+    rows = []
+    for margin, loss in assumptions:
+        cutoff = breakeven_cutoff(margin, loss)
+        summary = policy_summary(y, credit, np.asarray(prob) < cutoff, margin, loss)
+        rows.append({"margin": margin, "loss": loss, "cutoff": cutoff, **summary})
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------------------
 # Plots
 # ---------------------------------------------------------------------------
 
-def plot_calibration(y, raw, calibrated, chosen, bins=10):
+def plot_calibration(y, raw, calibrated, chosen, bins=10,
+                     title="Calibration on development out-of-fold predictions",
+                     file_name="calibration_curves.png"):
     """One panel per model: raw and calibrated OOF probabilities against observed rates.
 
     raw and calibrated map model name to probabilities; chosen maps model name
@@ -207,10 +343,9 @@ def plot_calibration(y, raw, calibrated, chosen, bins=10):
         explore._style_axes(ax)
         ax.legend(frameon=False, labelcolor=explore.TEXT_COLOR, fontsize=8, loc="upper left")
     np.atleast_1d(axes)[0].set_ylabel("Observed default rate")
-    fig.suptitle(f"Calibration on development out-of-fold predictions ({bins} equal-size groups)",
-                 x=0.01, ha="left", color=explore.TEXT_COLOR)
+    fig.suptitle(f"{title} ({bins} equal-size groups)", x=0.01, ha="left", color=explore.TEXT_COLOR)
     fig.tight_layout()
-    return explore._save(fig, "calibration_curves.png")
+    return explore._save(fig, file_name)
 
 
 def plot_cumulative_capture(y, predictions):
@@ -233,3 +368,31 @@ def plot_cumulative_capture(y, predictions):
     explore._style_axes(ax)
     ax.legend(frameon=False, labelcolor=explore.TEXT_COLOR, loc="lower right")
     return explore._save(fig, "cumulative_capture.png")
+
+
+def plot_profit_curve(curve, cutoff):
+    """Profit against cutoff, in currency and per loan, with the formula cutoff marked.
+
+    Two panels rather than two y-axes: the two measures are on different
+    scales, and the question is only whether they peak in the same place.
+    """
+    panels = [("profit", "Profit, credit-weighted (millions)", 1e-6),
+              ("profit_per_loan", "Profit, one unit per loan", 1.0)]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharex=True)
+    for ax, (column, label, scale) in zip(axes, panels):
+        values = curve[column] * scale
+        best = values.idxmax()
+        ax.plot(values.index, values, linewidth=2, color=MODEL_COLORS["lightgbm"])
+        ax.axvline(cutoff, color=explore.TEXT_COLOR, linestyle="--", linewidth=1)
+        ax.axvline(best, color=explore.MUTED_TEXT_COLOR, linestyle=":", linewidth=1)
+        bottom, top = ax.get_ylim()
+        ax.text(cutoff, bottom + 0.06 * (top - bottom), f"  formula {cutoff:.3f}", color=explore.TEXT_COLOR, fontsize=8)
+        ax.text(best, bottom + 0.16 * (top - bottom), f"  maximum {best:.3f}", color=explore.MUTED_TEXT_COLOR, fontsize=8)
+        ax.set_title(label, loc="left", color=explore.TEXT_COLOR)
+        ax.set_xlabel("Cutoff: approve when calibrated probability is below it")
+        ax.xaxis.set_major_formatter(plt.matplotlib.ticker.PercentFormatter(1.0, decimals=0))
+        explore._style_axes(ax)
+    fig.suptitle("Profit of the approval policy on development out-of-fold predictions (LightGBM)",
+                 x=0.01, ha="left", color=explore.TEXT_COLOR)
+    fig.tight_layout()
+    return explore._save(fig, "profit_by_cutoff.png")

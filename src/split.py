@@ -106,6 +106,20 @@ def load_development_set(path=FEATURES_PATH):
     return dev
 
 
+def load_holdout_set(path=FEATURES_PATH):
+    """The feature table restricted to the holdout applicants.
+
+    Called only by the single holdout run (src/scoring.py, run_holdout_once),
+    after the model, calibration and cutoff are frozen.
+    """
+    holdout_ids, _ = load_split()
+    features = pd.read_parquet(path)
+    holdout = features.merge(holdout_ids, on=ID, how="inner", validate="one_to_one")
+    if len(holdout) != len(holdout_ids):
+        raise ValueError(f"holdout has {len(holdout)} rows, expected {len(holdout_ids)}")
+    return holdout
+
+
 def fold_default_rates(dev):
     """Size and default rate per fold, to confirm the stratification worked."""
     table = dev.groupby("fold")[LABEL].agg(applicants="size", default_rate="mean")
