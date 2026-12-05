@@ -50,17 +50,18 @@ FEATURE_SQL_FILES = [
 ]
 
 
-def connect(application_csv="application_train.csv"):
+def connect(application_csv="application_train.csv", raw_dir=RAW_DIR):
     """Open an in-memory DuckDB connection with views over the raw CSVs.
 
     The SQL files only refer to these views, so they hold no file paths and the
-    same SQL can later be pointed at application_test.csv.
+    same SQL can later be pointed at application_test.csv, or at small test
+    files in another folder (raw_dir).
     """
     con = duckdb.connect()
     sources = {"application": application_csv}
     sources.update({table: f"{table}.csv" for table in HISTORY_TABLES})
     for view_name, file_name in sources.items():
-        path = (RAW_DIR / file_name).as_posix()
+        path = (Path(raw_dir) / file_name).as_posix()
         con.sql(f"CREATE VIEW raw_{view_name.lower()} AS SELECT * FROM read_csv('{path}')")
     return con
 
@@ -99,13 +100,13 @@ def check_left_join_keeps_rows(con, table, expected_rows):
         raise ValueError(f"joining {table}: {rows} rows, expected {expected_rows}")
 
 
-def build_features(application_csv="application_train.csv", has_label=True):
+def build_features(application_csv="application_train.csv", has_label=True, raw_dir=RAW_DIR):
     """Run every SQL file and the final join, checking each step. Returns the connection.
 
     The same SQL builds the unlabelled application_test table (has_label=False),
     which only skips the default-rate check: there is no TARGET to compare.
     """
-    con = connect(application_csv)
+    con = connect(application_csv, raw_dir)
     for name in FEATURE_SQL_FILES:
         run_sql_file(con, name)
         table = f"{name}_features"
