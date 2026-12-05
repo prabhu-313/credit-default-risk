@@ -144,7 +144,7 @@ Each entry records a choice made during the project and the reason for it.
 
 ## Step 5: Evaluation
 
-- **The holdout run moved from Step 5 to the end of Step 6.** The validation protocol freezes the model, the calibration and the approval cutoff before the holdout is scored once. The cutoff is chosen in Step 6, so scoring the holdout in Step 5 would have meant either a second holdout run or a cutoff chosen after seeing holdout results. Step 5 therefore uses development out-of-fold (OOF) predictions only. The project plan was updated: the Step 6 holdout run reports the Step 5 metrics with 1,000-sample bootstrap 95% intervals for AUC and KS, next to the policy results.
+- **The holdout run moved from Step 5 to the end of Step 6.** The validation protocol freezes the model, the calibration and the approval cutoff before the holdout is scored once. The cutoff is chosen in Step 6, so scoring the holdout in Step 5 would have meant either a second holdout run or a cutoff chosen after seeing holdout results. Step 5 therefore uses development out-of-fold (OOF) predictions only. The project plan was updated accordingly: the Step 6 holdout run reports the Step 5 metrics with 1,000-sample bootstrap 95% intervals for AUC and KS, next to the policy results.
 - **Metric definitions (src/evaluate.py):**
   - Gini = 2 x AUC - 1.
   - KS = the largest gap between true and false positive rates along the ROC curve.
@@ -200,3 +200,28 @@ Each entry records a choice made during the project and the reason for it.
 - **The scorecard's statsmodels result is stripped of its training data before freezing** (`remove_data()`). It held a copy of all 246,008 development rows and made the artifact 120 MB; without it the file is 0.26 MB. Predictions were checked to be identical on 5,000 development rows. This was done before the holdout run.
 - **Freezing is write-once.** `freeze_scorer()` saves an artifact the first time. Afterwards it never overwrites: it checks that the saved scorer has the same version, cutoff, features and probabilities on 1,000 development rows as the one the notebook builds, and stops with an error otherwise. Changing a frozen artifact has to be done by deleting it on purpose. The Step 5 cell that saved the scorer without a cutoff now only builds it in memory. Confirmed by running the notebook twice: the second run checked both files and left them unchanged.
 - **SHA-256 of each frozen file** is printed when freezing and recorded by the holdout run.
+- **The holdout run is write-once.** `run_holdout_once()` reads the holdout rows (through `split.load_holdout_set()`, used nowhere else), scores them through the two frozen files (not in-memory objects, so what is scored is exactly what is hashed), and writes data/processed/holdout_predictions.csv (ID, label, AMT_CREDIT, raw and calibrated probability and decision for both models) and data/processed/holdout_run.json (time, row count, default rate, m, L, and the path, SHA-256, version and cutoff of each artifact). If both files exist it does nothing. Scored once on 2026-12-05 (05:53 UTC). A full rerun of the notebook afterwards left both result files and both artifacts byte-identical.
+- **Reported holdout numbers come only from the saved predictions,** through `load_holdout_results()`, which hashes both artifact files again and refuses to return the results if either differs from the recorded hash. A test covers the refusal on a synthetic artifact.
+- **Bootstrap: 1,000 paired draws, seed 42.** Each draw resamples holdout applicants once and scores both models on that sample, so the LightGBM minus scorecard difference has its own interval. Percentile 95% intervals for AUC, Gini, KS, PR-AUC and Brier; log loss as a point value.
+- **Random approval baseline:** 1,000 draws (seed 42), each approving exactly as many applicants as the model, at random. The mean is reported, with the 2.5th and 97.5th percentiles of profit.
+- **Holdout results (reported as computed; nothing was changed after the run):**
+
+  | Measure | LightGBM | Scorecard |
+  |---|---|---|
+  | AUC (95% interval) | 0.783 (0.776 to 0.790) | 0.751 (0.744 to 0.759) |
+  | KS | 0.424 (0.413 to 0.440) | 0.377 (0.364 to 0.391) |
+  | PR-AUC | 0.282 (0.269 to 0.295) | 0.230 (0.220 to 0.242) |
+  | Brier | 0.0659 (0.0645 to 0.0674) | 0.0684 (0.0668 to 0.0699) |
+  | Mean predicted / observed | 0.0809 / 0.0807 | 0.0802 / 0.0807 |
+
+  Every development OOF value lies inside its holdout interval. LightGBM leads by 0.032 AUC (0.028 to 0.035).
+
+  | Policy (m = 0.10, L = 0.60) | Approval rate | Default rate among approved | Profit (millions) |
+  |---|---|---|---|
+  | Approve everyone | 100% | 8.07% | 1,734 |
+  | Random, same rate (mean of 1,000) | 84.5% | 8.08% | 1,465 (1,442 to 1,489) |
+  | Model cutoff 0.1429 | 84.5% | 4.85% | 2,130 |
+
+- **Sensitivity (formula cutoffs on the holdout):** (0.08, 0.50) gives cutoff 0.138, 83.7% approved, 4.76% default among approved; (0.10, 0.60) gives 0.143, 84.5%, 4.85%; (0.12, 0.70) gives 0.146, 85.1%, 4.93%. The ratio m / L barely changes across the three pairs, so neither does the decision. The frozen policy stays at (0.10, 0.60).
+- **Investigations after the holdout run are diagnostic only.** No retraining, recalibration, feature or cutoff change follows from holdout results. If anything has to change later, the numbers above stay the reported result, and the change and its reason are logged here for the README.
+- **Selection bias.** Only applicants Home Credit accepted appear in the data, so neither the model nor the policy profit is validated on applicants the old process rejected. Noted in the notebook; reject inference is out of scope.
