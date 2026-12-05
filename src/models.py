@@ -182,6 +182,33 @@ class Scorecard:
         return np.asarray(self.model.predict(sm.add_constant(woe, has_constant="add")))
 
 
+def scorecard_coefficients(scorecard):
+    """The logit coefficients as a Series named "const" and then the features.
+
+    The frozen scorecard's statsmodels result was stripped of its data, which
+    also dropped the parameter names. Their order is fixed: add_constant puts
+    the intercept first, then the features in model order. So names can be
+    restored by position. scorecard_probability_from_coefficients checks it.
+    """
+    params = np.asarray(scorecard.model.params)
+    names = ["const"] + list(scorecard.features)
+    if len(params) != len(names):
+        raise ValueError(f"{len(params)} coefficients for {len(names)} names")
+    return pd.Series(params, index=names, name="coefficient")
+
+
+def scorecard_probability_from_coefficients(scorecard, frame):
+    """Probability rebuilt by hand from the named coefficients and the WOE values.
+
+    If the names were restored in the wrong order this would not reproduce
+    scorecard.predict_proba, so comparing the two tests the restoration.
+    """
+    coefficients = scorecard_coefficients(scorecard)
+    woe = scorecard.binner.transform(frame, scorecard.features)
+    log_odds = coefficients["const"] + woe[scorecard.features].to_numpy() @ coefficients[scorecard.features].to_numpy()
+    return 1 / (1 + np.exp(-log_odds))
+
+
 def fit_scorecard(train):
     numeric, categorical = scorecard_candidates(train)
     binner = WOEBinner().fit(train, train[LABEL], numeric, categorical)
