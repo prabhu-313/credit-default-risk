@@ -552,15 +552,23 @@ def cross_validate_model(dev, fit, name):
     return ModelCV(name, oof, _fold_table(oof), fitted)
 
 
-def load_scorecard_cv(dev, path=OOF_SCORECARD_PATH):
-    """The Step 3 scorecard OOF predictions, checked against the saved folds."""
-    saved = pd.read_csv(path)
+def load_saved_oof(dev, name):
+    """Saved OOF predictions of one model, checked against the saved folds.
+
+    The label is taken from the development set, never from the saved file.
+    """
+    saved = pd.read_csv(oof_path(name))
     oof = dev[[ID, "fold", LABEL]].merge(saved, on=ID, how="left", validate="one_to_one",
                                           suffixes=("", "_saved"))
     if oof["prob"].isna().any() or not (oof["fold"] == oof["fold_saved"]).all():
-        raise ValueError("scorecard OOF predictions do not match the saved development folds")
+        raise ValueError(f"{name} OOF predictions do not match the saved development folds")
     oof = oof[[ID, "fold", LABEL, "prob"]].sort_values(ID).reset_index(drop=True)
-    return ModelCV("scorecard", oof, _fold_table(oof))
+    return ModelCV(name, oof, _fold_table(oof))
+
+
+def load_scorecard_cv(dev):
+    """The Step 3 scorecard OOF predictions (the scorecard is not refitted in Step 4)."""
+    return load_saved_oof(dev, "scorecard")
 
 
 def check_oof(cv, dev, holdout_ids):

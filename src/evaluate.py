@@ -228,7 +228,7 @@ def plot_cumulative_capture(y, predictions):
     ax.yaxis.set_major_formatter(plt.matplotlib.ticker.PercentFormatter(1.0, decimals=0))
     ax.set_xlabel("Share of applicants rejected, riskiest first")
     ax.set_ylabel("Share of all defaults caught")
-    ax.set_title("Rejecting the riskiest 20% catches about half of all defaults",
+    ax.set_title("Defaults caught by rejecting the riskiest applicants first",
                  loc="left", color=explore.TEXT_COLOR)
     explore._style_axes(ax)
     ax.legend(frameon=False, labelcolor=explore.TEXT_COLOR, loc="lower right")

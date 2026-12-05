@@ -140,3 +140,50 @@ Each entry records a choice made during the project and the reason for it.
   - models/lightgbm_final.json holds the version tag lightgbm-v1, the tree count, the fold best iterations, the parameters, the features and the category levels.
   - OOF predictions for every model are in data/processed/oof_{dummy,logistic,scorecard,lightgbm,lightgbm_weighted}.csv.
 - **Gain importance is the mean over the five fold models, each counted up to its early-stopping tree.** It shows where the trees split, not the direction of an effect; that is left to SHAP in Step 7.
+
+
+## Step 5: Evaluation
+
+- **The holdout run moved from Step 5 to the end of Step 6.** The validation protocol freezes the model, the calibration and the approval cutoff before the holdout is scored once. The cutoff is chosen in Step 6, so scoring the holdout in Step 5 would have meant either a second holdout run or a cutoff chosen after seeing holdout results. Step 5 therefore uses development out-of-fold (OOF) predictions only. The project plan was updated: the Step 6 holdout run reports the Step 5 metrics with 1,000-sample bootstrap 95% intervals for AUC and KS, next to the policy results.
+- **Metric definitions (src/evaluate.py):**
+  - Gini = 2 x AUC - 1.
+  - KS = the largest gap between true and false positive rates along the ROC curve.
+  - PR-AUC = average precision, whose baseline is the default rate (about 0.08), not 0.5.
+  - Log loss clips probabilities to [1e-6, 1 - 1e-6] so a hard 0 or 1 cannot give an infinite value.
+- **Decile and calibration tables use equal-size groups by predicted risk,** ranked with ties broken by row order so every group has the same size. Fixed-width probability bins would put nearly every applicant in the first two bins, because most predictions are below 10%.
+- **Calibration is cross-fitted on the saved folds.** For each fold, the calibrator is fitted on the OOF predictions of the other four folds and applied to this one. The "after" Brier and log loss are measured on rows the calibrator never saw. The same idea gives the OOF predictions themselves.
+- **Two calibrators compared:**
+  - Platt is an unpenalized logistic regression on logit(p), with p clipped to [1e-6, 1 - 1e-6].
+  - Isotonic is IsotonicRegression clipped to [0, 1] outside the training range.
+- **Rule: lowest cross-fitted Brier; a gap under 0.0001 is a tie and goes to Platt.** Platt is smooth, keeps distinct scores distinct and has two parameters. The tolerance was set before seeing results.
+- **Result (cross-fitted Brier):**
+
+  | Model | Raw | Platt | Isotonic | Chosen |
+  |---|---|---|---|---|
+  | Scorecard | 0.06875 | 0.06875 | 0.06877 | Platt |
+  | Logistic | 0.06743 | 0.06743 | 0.06746 | Platt |
+  | LightGBM | 0.06663 | 0.06662 | 0.06665 | Platt |
+
+  - All three models were already close to calibrated out of fold. The two logistic models are calibrated by construction, and LightGBM was trained without class weights.
+  - Isotonic is slightly worse on Brier, log loss and AUC for every model. Its steps fit noise in the four training folds and merge distinct scores.
+  - For LightGBM, Platt moves the mean predicted rate from 0.0801 to 0.0807 (observed 0.0807). The fitted map is logit(p_cal) = -0.0210 + 0.9852 x logit(p_raw).
+- **The deployed calibrator is refitted on all development OOF predictions** of its model, after the choice above.
+- **Transfer assumption.** The calibrator is learned on scores from the five fold models (early stopping, 68% of the development rows each) and applied to the final model (617 trees, all development rows). Their score scales should be close but are not guaranteed identical. The holdout run will check calibration-in-the-large: mean predicted against observed rate.
+- **Deploy LightGBM with Platt calibration.** It leads on every OOF metric:
+
+  | Measure | LightGBM | Logistic | Scorecard |
+  |---|---|---|---|
+  | AUC | 0.777 | 0.765 | 0.749 |
+  | KS | 0.418 | 0.398 | 0.376 |
+  | PR-AUC | 0.266 | 0.250 | 0.219 |
+  | Calibrated Brier | 0.0666 | 0.0674 | 0.0688 |
+
+  It leads in every fold (Step 4) and catches the most defaults at every rejection rate. Rejecting the riskiest 20% catches 55% of defaults, against 51% for the scorecard. Explainability comes from SHAP reason codes in Step 7. The scorecard stays as the readable reference and the fallback. The logistic regression does not add enough over either to be deployed.
+- **CreditScorer v1 (src/scoring.py)** holds:
+  - the final LightGBM, with its category levels and ordered list of 163 features;
+  - the Platt calibrator;
+  - the version tag lightgbm-v1-platt;
+  - cutoff None, to be frozen in Step 6.
+
+  It rejects a non-DataFrame, an empty input or any missing required column, ignores extra columns, and reorders the columns to the training order before scoring. It is saved as models/credit_scorer.joblib (not committed).
+- **Cutoff input for Step 6:** LightGBM's cross-fitted calibrated OOF probabilities, saved to data/processed/oof_lightgbm_calibrated.csv. Each development applicant's probability comes from a model and a calibrator that never saw them.
