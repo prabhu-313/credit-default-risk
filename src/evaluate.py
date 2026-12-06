@@ -6,6 +6,8 @@ development out-of-fold predictions (Step 5) and the single holdout run
 of an approval policy and the baselines it is compared with.
 """
 
+import json
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -396,3 +398,36 @@ def plot_profit_curve(curve, cutoff):
                  x=0.01, ha="left", color=explore.TEXT_COLOR)
     fig.tight_layout()
     return explore._save(fig, "profit_by_cutoff.png")
+
+
+# ---------------------------------------------------------------------------
+# Saved results
+# ---------------------------------------------------------------------------
+
+RESULTS_PATH = explore.PROJECT_ROOT / "reports" / "results.json"
+
+
+def _plain(value):
+    """value with pandas and numpy objects turned into JSON types (frames become nested dicts)."""
+    if isinstance(value, pd.DataFrame):
+        return {str(row): _plain(values) for row, values in value.to_dict(orient="index").items()}
+    if isinstance(value, pd.Series):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, dict):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    if isinstance(value, (np.bool_, bool)):
+        return bool(value)
+    if isinstance(value, (np.integer, int)):
+        return int(value)
+    if isinstance(value, (np.floating, float)):
+        return None if np.isnan(value) else float(value)
+    return value
+
+
+def save_results(results, path=RESULTS_PATH):
+    """Write the numbers the README reports, so a script can check the README against them."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(_plain(results), indent=1) + "\n", encoding="utf-8")
+    return path

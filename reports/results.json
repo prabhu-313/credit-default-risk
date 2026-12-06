@@ -1,0 +1,1298 @@
+{
+ "holdout_run": {
+  "scored_at": "2026-12-05T05:53:46+00:00",
+  "rows": 61503,
+  "default_rate": 0.08072776937710356,
+  "margin": 0.1,
+  "loss": 0.6,
+  "artifacts": {
+   "lightgbm": {
+    "path": "models/credit_scorer.joblib",
+    "sha256": "2cb7437500ced1fc10765808e02ca902db6d9151406f07c98de5ea9fda50aed3",
+    "version": "lightgbm-v1-platt",
+    "cutoff": 0.14285714285714288
+   },
+   "scorecard": {
+    "path": "models/credit_scorer_scorecard.joblib",
+    "sha256": "cbdcb66b5df3ec1b78bc750cc358b4c471a9476adf9da93674725ef627a0e8fd",
+    "version": "scorecard-v1-platt",
+    "cutoff": 0.14285714285714288
+   }
+  }
+ },
+ "cutoff": 0.14285714285714288,
+ "lightgbm": {
+  "n_trees": 617,
+  "num_leaves": 15,
+  "learning_rate": 0.05,
+  "features": 163
+ },
+ "scorecard_features": 18,
+ "development": {
+  "applicants": 246008,
+  "default_rate": 0.08072908198107379,
+  "cv_auc": {
+   "dummy": {
+    "auc_mean": 0.5,
+    "auc_std": 0.0,
+    "auc_pooled": 0.49999734687019126
+   },
+   "scorecard": {
+    "auc_mean": 0.7487120090000211,
+    "auc_std": 0.0025731486912832302,
+    "auc_pooled": 0.7487230022667295
+   },
+   "logistic": {
+    "auc_mean": 0.7648922966729131,
+    "auc_std": 0.0017945666872381937,
+    "auc_pooled": 0.7649014133389035
+   },
+   "lightgbm": {
+    "auc_mean": 0.7770755711753091,
+    "auc_std": 0.0010568400863868953,
+    "auc_pooled": 0.7770571045089651
+   }
+  },
+  "metrics": {
+   "dummy": {
+    "roc_auc": 0.49999734687019126,
+    "gini": -5.306259617476883e-06,
+    "ks": 0.0,
+    "pr_auc": 0.08072868819668139,
+    "brier": 0.07421189730393028,
+    "log_loss": 0.28054644181150945,
+    "mean_predicted": 0.08072908198357488,
+    "observed_rate": 0.08072908198107379
+   },
+   "scorecard": {
+    "roc_auc": 0.7487230022667295,
+    "gini": 0.497446004533459,
+    "ks": 0.3755715695703984,
+    "pr_auc": 0.21916716944725229,
+    "brier": 0.06874965526532659,
+    "log_loss": 0.24959095191485503,
+    "mean_predicted": 0.0807007111239483,
+    "observed_rate": 0.08072908198107379
+   },
+   "logistic": {
+    "roc_auc": 0.7649014133389035,
+    "gini": 0.529802826677807,
+    "ks": 0.39797282179779386,
+    "pr_auc": 0.24973457641539948,
+    "brier": 0.0674346190603842,
+    "log_loss": 0.24422233473298563,
+    "mean_predicted": 0.08071884866097054,
+    "observed_rate": 0.08072908198107379
+   },
+   "lightgbm": {
+    "roc_auc": 0.7770571045089651,
+    "gini": 0.5541142090179303,
+    "ks": 0.4183500325544995,
+    "pr_auc": 0.26642115129736843,
+    "brier": 0.0666265474784815,
+    "log_loss": 0.24038361588058682,
+    "mean_predicted": 0.08010759124061895,
+    "observed_rate": 0.08072908198107379
+   }
+  },
+  "deciles": {
+   "scorecard": {
+    "1": {
+     "applicants": 24601,
+     "defaults": 6346,
+     "default_rate": 0.2579569936181456,
+     "mean_predicted": 0.2590243810569916,
+     "min_predicted": 0.18255693410386767,
+     "max_predicted": 0.6858125699069081,
+     "lift": 3.195341595468921,
+     "cumulative_capture": 0.31953675730110775
+    },
+    "2": {
+     "applicants": 24601,
+     "defaults": 3742,
+     "default_rate": 0.15210763790089835,
+     "mean_predicted": 0.14981812677825418,
+     "min_predicted": 0.12373220954270839,
+     "max_predicted": 0.18255653531652805,
+     "lift": 1.8841740072872206,
+     "cumulative_capture": 0.5079556898288016
+    },
+    "3": {
+     "applicants": 24601,
+     "defaults": 2642,
+     "default_rate": 0.10739400837364335,
+     "mean_predicted": 0.10602449538184254,
+     "min_predicted": 0.09083412528695944,
+     "max_predicted": 0.12373047404115486,
+     "lift": 1.3303013701904962,
+     "cumulative_capture": 0.6409869083585096
+    },
+    "4": {
+     "applicants": 24600,
+     "defaults": 1904,
+     "default_rate": 0.07739837398373983,
+     "mean_predicted": 0.07918251603021635,
+     "min_predicted": 0.06898870658882975,
+     "max_predicted": 0.0908338102541887,
+     "lift": 0.9587421544306077,
+     "cumulative_capture": 0.7368580060422961
+    },
+    "5": {
+     "applicants": 24601,
+     "defaults": 1542,
+     "default_rate": 0.06268037884638836,
+     "mean_predicted": 0.061120088698350714,
+     "min_predicted": 0.054005631694537794,
+     "max_predicted": 0.06898845497547053,
+     "lift": 0.7764287330937718,
+     "cumulative_capture": 0.8145015105740181
+    },
+    "6": {
+     "applicants": 24601,
+     "defaults": 1146,
+     "default_rate": 0.04658347221657656,
+     "mean_predicted": 0.04806751411019387,
+     "min_predicted": 0.0425974433778879,
+     "max_predicted": 0.05400556700246023,
+     "lift": 0.577034583738951,
+     "cumulative_capture": 0.8722054380664652
+    },
+    "7": {
+     "applicants": 24600,
+     "defaults": 930,
+     "default_rate": 0.03780487804878049,
+     "mean_predicted": 0.037939490267850505,
+     "min_predicted": 0.03359932280189527,
+     "max_predicted": 0.04259657663030571,
+     "lift": 0.4682931741704124,
+     "cumulative_capture": 0.9190332326283988
+    },
+    "8": {
+     "applicants": 24601,
+     "defaults": 720,
+     "default_rate": 0.029267102963294177,
+     "mean_predicted": 0.0296430076417152,
+     "min_predicted": 0.025865350408722263,
+     "max_predicted": 0.033599175940204166,
+     "lift": 0.36253481700876505,
+     "cumulative_capture": 0.9552870090634441
+    },
+    "9": {
+     "applicants": 24601,
+     "defaults": 521,
+     "default_rate": 0.02117800089427259,
+     "mean_predicted": 0.02221794470017308,
+     "min_predicted": 0.01852064335092074,
+     "max_predicted": 0.025865053550968003,
+     "lift": 0.2623342217521758,
+     "cumulative_capture": 0.981520644511581
+    },
+    "10": {
+     "applicants": 24601,
+     "defaults": 367,
+     "default_rate": 0.014918092760456893,
+     "mean_predicted": 0.01396774667080359,
+     "min_predicted": 0.003712391137673373,
+     "max_predicted": 0.0185203209276921,
+     "lift": 0.1847920525586344,
+     "cumulative_capture": 1.0
+    }
+   },
+   "logistic": {
+    "1": {
+     "applicants": 24601,
+     "defaults": 6864,
+     "default_rate": 0.2790130482500711,
+     "mean_predicted": 0.28077296779953304,
+     "min_predicted": 0.18383221351701368,
+     "max_predicted": 0.8211025584654025,
+     "lift": 3.4561652554835596,
+     "cumulative_capture": 0.345619335347432
+    },
+    "2": {
+     "applicants": 24601,
+     "defaults": 3733,
+     "default_rate": 0.15174179911385716,
+     "mean_predicted": 0.14801000565577135,
+     "min_predicted": 0.12076327706796504,
+     "max_predicted": 0.18383220383579402,
+     "lift": 1.8796423220746108,
+     "cumulative_capture": 0.5335850956696878
+    },
+    "3": {
+     "applicants": 24601,
+     "defaults": 2573,
+     "default_rate": 0.10458924433966099,
+     "mean_predicted": 0.10309745312816138,
+     "min_predicted": 0.08816467177316471,
+     "max_predicted": 0.120760407685971,
+     "lift": 1.2955584502271562,
+     "cumulative_capture": 0.6631419939577039
+    },
+    "4": {
+     "applicants": 24600,
+     "defaults": 1924,
+     "default_rate": 0.07821138211382114,
+     "mean_predicted": 0.07692277141918961,
+     "min_predicted": 0.06704098631280189,
+     "max_predicted": 0.08816124339051404,
+     "lift": 0.9688129753805091,
+     "cumulative_capture": 0.7600201409869084
+    },
+    "5": {
+     "applicants": 24601,
+     "defaults": 1414,
+     "default_rate": 0.057477338319580504,
+     "mean_predicted": 0.05922428481526218,
+     "min_predicted": 0.05217746277017815,
+     "max_predicted": 0.06704070603709697,
+     "lift": 0.7119780989588802,
+     "cumulative_capture": 0.8312185297079557
+    },
+    "6": {
+     "applicants": 24601,
+     "defaults": 1068,
+     "default_rate": 0.04341286939555303,
+     "mean_predicted": 0.04621830433548573,
+     "min_predicted": 0.04066366543386107,
+     "max_predicted": 0.0521768069903374,
+     "lift": 0.5377599785630015,
+     "cumulative_capture": 0.8849949647532729
+    },
+    "7": {
+     "applicants": 24600,
+     "defaults": 857,
+     "default_rate": 0.03483739837398374,
+     "mean_predicted": 0.03583011732064711,
+     "min_predicted": 0.03123004162428195,
+     "max_predicted": 0.04066354589053739,
+     "lift": 0.4315346777032725,
+     "cumulative_capture": 0.928147029204431
+    },
+    "8": {
+     "applicants": 24601,
+     "defaults": 649,
+     "default_rate": 0.026381041421080442,
+     "mean_predicted": 0.02705584234543622,
+     "min_predicted": 0.023055624969245563,
+     "max_predicted": 0.031229763667837265,
+     "lift": 0.32678485588706735,
+     "cumulative_capture": 0.9608257804632427
+    },
+    "9": {
+     "applicants": 24601,
+     "defaults": 472,
+     "default_rate": 0.01918621194260396,
+     "mean_predicted": 0.01925895050062365,
+     "min_predicted": 0.015450958530494127,
+     "max_predicted": 0.023054999919468407,
+     "lift": 0.23766171337241263,
+     "cumulative_capture": 0.9845921450151057
+    },
+    "10": {
+     "applicants": 24601,
+     "defaults": 306,
+     "default_rate": 0.012438518759400025,
+     "mean_predicted": 0.010795810312781843,
+     "min_predicted": 0.00022241915915895523,
+     "max_predicted": 0.015450927801370716,
+     "lift": 0.15407729722872515,
+     "cumulative_capture": 1.0
+    }
+   },
+   "lightgbm": {
+    "1": {
+     "applicants": 24601,
+     "defaults": 7140,
+     "default_rate": 0.29023210438600056,
+     "mean_predicted": 0.2988612215241193,
+     "min_predicted": 0.18753318384325346,
+     "max_predicted": 0.8732384364364549,
+     "lift": 3.5951369353369196,
+     "cumulative_capture": 0.3595166163141994
+    },
+    "2": {
+     "applicants": 24601,
+     "defaults": 3791,
+     "default_rate": 0.15409942685256697,
+     "mean_predicted": 0.14767681852814427,
+     "min_predicted": 0.11784433419371725,
+     "max_predicted": 0.18752970752308307,
+     "lift": 1.9088465156669836,
+     "cumulative_capture": 0.5504028197381672
+    },
+    "3": {
+     "applicants": 24601,
+     "defaults": 2562,
+     "default_rate": 0.10414210804438843,
+     "mean_predicted": 0.09905482973883996,
+     "min_predicted": 0.08339373843450855,
+     "max_predicted": 0.11784375326582147,
+     "lift": 1.2900197238561888,
+     "cumulative_capture": 0.6794058408862034
+    },
+    "4": {
+     "applicants": 24600,
+     "defaults": 1898,
+     "default_rate": 0.07715447154471544,
+     "mean_predicted": 0.0721222978213779,
+     "min_predicted": 0.062226784196780405,
+     "max_predicted": 0.08339336189809565,
+     "lift": 0.9557209081456373,
+     "cumulative_capture": 0.7749748237663645
+    },
+    "5": {
+     "applicants": 24601,
+     "defaults": 1406,
+     "default_rate": 0.05715214828665501,
+     "mean_predicted": 0.05456860366218654,
+     "min_predicted": 0.04765826532218942,
+     "max_predicted": 0.062226700454295965,
+     "lift": 0.7079499343254495,
+     "cumulative_capture": 0.8457703927492447
+    },
+    "6": {
+     "applicants": 24601,
+     "defaults": 998,
+     "default_rate": 0.040567456607454984,
+     "mean_predicted": 0.04205003900792778,
+     "min_predicted": 0.03692976143618839,
+     "max_predicted": 0.04765826094717305,
+     "lift": 0.5025135380204827,
+     "cumulative_capture": 0.8960221550855992
+    },
+    "7": {
+     "applicants": 24600,
+     "defaults": 791,
+     "default_rate": 0.03215447154471545,
+     "mean_predicted": 0.03257934946936856,
+     "min_predicted": 0.02856372796749247,
+     "max_predicted": 0.03692917577432992,
+     "lift": 0.3983009685685981,
+     "cumulative_capture": 0.9358509566968781
+    },
+    "8": {
+     "applicants": 24601,
+     "defaults": 601,
+     "default_rate": 0.0244299012235275,
+     "mean_predicted": 0.024986192502325272,
+     "min_predicted": 0.021562858708116237,
+     "max_predicted": 0.02856370090122386,
+     "lift": 0.30261586808648305,
+     "cumulative_capture": 0.9661127895266868
+    },
+    "9": {
+     "applicants": 24601,
+     "defaults": 425,
+     "default_rate": 0.0172757204991667,
+     "mean_predicted": 0.01834091006740586,
+     "min_predicted": 0.015041576199670786,
+     "max_predicted": 0.021562721499809104,
+     "lift": 0.21399624615100712,
+     "cumulative_capture": 0.9875125881168177
+    },
+    "10": {
+     "applicants": 24601,
+     "defaults": 248,
+     "default_rate": 0.010080891020690217,
+     "mean_predicted": 0.010833393528451895,
+     "min_predicted": 0.000531551042135223,
+     "max_predicted": 0.015041109971821188,
+     "lift": 0.12487310363635241,
+     "cumulative_capture": 1.0
+    }
+   }
+  },
+  "calibration": {
+   "scorecard": {
+    "chosen": "platt",
+    "brier_raw": 0.06874965526532659,
+    "brier_calibrated": 0.068749710866269,
+    "mean_predicted_raw": 0.0807007111239483,
+    "mean_predicted_calibrated": 0.08072756935052615,
+    "observed_rate": 0.08072908198107379
+   },
+   "logistic": {
+    "chosen": "platt",
+    "brier_raw": 0.0674346190603842,
+    "brier_calibrated": 0.06743416523463508,
+    "mean_predicted_raw": 0.08071884866097054,
+    "mean_predicted_calibrated": 0.08071934156319391,
+    "observed_rate": 0.08072908198107379
+   },
+   "lightgbm": {
+    "chosen": "platt",
+    "brier_raw": 0.0666265474784815,
+    "brier_calibrated": 0.0666217569401411,
+    "mean_predicted_raw": 0.08010759124061895,
+    "mean_predicted_calibrated": 0.0807298348062443,
+    "observed_rate": 0.08072908198107379
+   }
+  },
+  "profit_check": {
+   "profit": {
+    "best_cutoff": 0.1375,
+    "max_profit": 8405729350.200001,
+    "profit_at_formula_cutoff": 8395719851.25,
+    "share_of_max": 0.9988092051822056,
+    "approval_rate_at_best": 0.8363711749211408,
+    "approval_rate_at_formula": 0.8453302331631491
+   },
+   "profit_per_loan": {
+    "best_cutoff": 0.1375,
+    "max_profit": 13499.8,
+    "profit_at_formula_cutoff": 13483.6,
+    "share_of_max": 0.9987999822219589,
+    "approval_rate_at_best": 0.8363711749211408,
+    "approval_rate_at_formula": 0.8453302331631491
+   }
+  },
+  "at_cutoff": {
+   "approval_rate": 0.8453302331631491,
+   "default_rate_approved": 0.050231296704142184,
+   "profit": 8395719851.25,
+   "profit_per_loan": 13483.6
+  }
+ },
+ "holdout": {
+  "metrics": {
+   "lightgbm": {
+    "roc_auc": {
+     "development_oof": 0.7770443948237625,
+     "holdout": 0.7828692780554476,
+     "ci_low": 0.7760203158207281,
+     "ci_high": 0.7902310153055391
+    },
+    "gini": {
+     "development_oof": 0.5540887896475251,
+     "holdout": 0.5657385561108952,
+     "ci_low": 0.5520406316414562,
+     "ci_high": 0.580462030611078
+    },
+    "ks": {
+     "development_oof": 0.41846057962986605,
+     "holdout": 0.4242711503072713,
+     "ci_low": 0.41269350181458575,
+     "ci_high": 0.43978617730249414
+    },
+    "pr_auc": {
+     "development_oof": 0.2663337574691566,
+     "holdout": 0.28181325001442037,
+     "ci_low": 0.26943208684054304,
+     "ci_high": 0.29474164504972195
+    },
+    "brier": {
+     "development_oof": 0.0666217569401411,
+     "holdout": 0.06592018489789601,
+     "ci_low": 0.06447661382314913,
+     "ci_high": 0.0674464421170647
+    }
+   },
+   "scorecard": {
+    "roc_auc": {
+     "development_oof": 0.748721548567122,
+     "holdout": 0.7512621995056342,
+     "ci_low": 0.7437756131729056,
+     "ci_high": 0.758697959159162
+    },
+    "gini": {
+     "development_oof": 0.49744309713424406,
+     "holdout": 0.5025243990112684,
+     "ci_low": 0.4875512263458113,
+     "ci_high": 0.5173959183183241
+    },
+    "ks": {
+     "development_oof": 0.375538191255872,
+     "holdout": 0.3768367429055281,
+     "ci_low": 0.36411776080715763,
+     "ci_high": 0.3909562396498865
+    },
+    "pr_auc": {
+     "development_oof": 0.21910363167758568,
+     "holdout": 0.2302849824761315,
+     "ci_low": 0.21981354339193546,
+     "ci_high": 0.24172172994484906
+    },
+    "brier": {
+     "development_oof": 0.068749710866269,
+     "holdout": 0.06835015067438516,
+     "ci_low": 0.06683106454533837,
+     "ci_high": 0.06990124552929111
+    }
+   }
+  },
+  "difference": {
+   "roc_auc": {
+    "estimate": 0.03160707854981337,
+    "ci_low": 0.02815308302327075,
+    "ci_high": 0.0351938937660205
+   },
+   "gini": {
+    "estimate": 0.06321415709962674,
+    "ci_low": 0.0563061660465415,
+    "ci_high": 0.070387787532041
+   },
+   "ks": {
+    "estimate": 0.047434407401743206,
+    "ci_low": 0.039054971559536404,
+    "ci_high": 0.05828545140762975
+   },
+   "pr_auc": {
+    "estimate": 0.051528267538288874,
+    "ci_low": 0.04369990602336621,
+    "ci_high": 0.05999046508882227
+   },
+   "brier": {
+    "estimate": -0.002429965776489143,
+    "ci_low": -0.0027674292957758657,
+    "ci_high": -0.002111314171468425
+   }
+  },
+  "point": {
+   "lightgbm": {
+    "roc_auc": 0.7828692780554476,
+    "gini": 0.5657385561108952,
+    "ks": 0.4242711503072713,
+    "pr_auc": 0.28181325001442037,
+    "brier": 0.06592018489789601,
+    "log_loss": 0.2378195771817522,
+    "mean_predicted": 0.08090774471608252,
+    "observed_rate": 0.08072776937710356
+   },
+   "scorecard": {
+    "roc_auc": 0.7512621995056342,
+    "gini": 0.5025243990112684,
+    "ks": 0.3768367429055281,
+    "pr_auc": 0.2302849824761315,
+    "brier": 0.06835015067438516,
+    "log_loss": 0.2483446681527596,
+    "mean_predicted": 0.08021170877040154,
+    "observed_rate": 0.08072776937710356
+   }
+  },
+  "deciles": {
+   "lightgbm": {
+    "1": {
+     "applicants": 6151,
+     "defaults": 1852,
+     "default_rate": 0.30108925377987317,
+     "mean_predicted": 0.2980540794884272,
+     "min_predicted": 0.18708794165704964,
+     "max_predicted": 0.9069669085631974,
+     "lift": 3.7296862789976917,
+     "cumulative_capture": 0.3730110775427996
+    },
+    "2": {
+     "applicants": 6150,
+     "defaults": 962,
+     "default_rate": 0.15642276422764229,
+     "mean_predicted": 0.14825381846502364,
+     "min_predicted": 0.11899948053623344,
+     "max_predicted": 0.1870839151774507,
+     "lift": 1.937657455849483,
+     "cumulative_capture": 0.5667673716012085
+    },
+    "3": {
+     "applicants": 6150,
+     "defaults": 609,
+     "default_rate": 0.09902439024390244,
+     "mean_predicted": 0.10021224482084032,
+     "min_predicted": 0.08474751097090981,
+     "max_predicted": 0.11899691843170802,
+     "lift": 1.2266459361874584,
+     "cumulative_capture": 0.6894259818731118
+    },
+    "4": {
+     "applicants": 6150,
+     "defaults": 430,
+     "default_rate": 0.06991869918699187,
+     "mean_predicted": 0.07324681046929564,
+     "min_predicted": 0.06349036803046616,
+     "max_predicted": 0.08474413259302208,
+     "lift": 0.866104684007565,
+     "cumulative_capture": 0.7760322255790534
+    },
+    "5": {
+     "applicants": 6151,
+     "defaults": 350,
+     "default_rate": 0.05690131685904731,
+     "mean_predicted": 0.05581772384584522,
+     "min_predicted": 0.04895799733119317,
+     "max_predicted": 0.06348884995433177,
+     "lift": 0.7048543183850929,
+     "cumulative_capture": 0.8465256797583082
+    },
+    "6": {
+     "applicants": 6150,
+     "defaults": 255,
+     "default_rate": 0.041463414634146344,
+     "mean_predicted": 0.04325361590527836,
+     "min_predicted": 0.03812672743649702,
+     "max_predicted": 0.048956670480921484,
+     "lift": 0.5136202195858817,
+     "cumulative_capture": 0.8978851963746224
+    },
+    "7": {
+     "applicants": 6150,
+     "defaults": 196,
+     "default_rate": 0.03186991869918699,
+     "mean_predicted": 0.033765466560852386,
+     "min_predicted": 0.029667487479421124,
+     "max_predicted": 0.038125919275647846,
+     "lift": 0.39478260015228545,
+     "cumulative_capture": 0.937361530715005
+    },
+    "8": {
+     "applicants": 6150,
+     "defaults": 162,
+     "default_rate": 0.026341463414634145,
+     "mean_predicted": 0.025975542570014876,
+     "min_predicted": 0.022498058621948366,
+     "max_predicted": 0.02966180377444026,
+     "lift": 0.32629990420750127,
+     "cumulative_capture": 0.9699899295065458
+    },
+    "9": {
+     "applicants": 6150,
+     "defaults": 100,
+     "default_rate": 0.016260162601626018,
+     "mean_predicted": 0.019106797052078916,
+     "min_predicted": 0.015675928310613693,
+     "max_predicted": 0.022498055336281086,
+     "lift": 0.20141969395524773,
+     "cumulative_capture": 0.9901309164149044
+    },
+    "10": {
+     "applicants": 6151,
+     "defaults": 49,
+     "default_rate": 0.007966184360266623,
+     "mean_predicted": 0.01137142603272646,
+     "min_predicted": 0.0021117312422163173,
+     "max_predicted": 0.015675598777986677,
+     "lift": 0.098679604573913,
+     "cumulative_capture": 1.0
+    }
+   },
+   "scorecard": {
+    "1": {
+     "applicants": 6151,
+     "defaults": 1629,
+     "default_rate": 0.2648349861811088,
+     "mean_predicted": 0.25510750569792795,
+     "min_predicted": 0.1806581378717209,
+     "max_predicted": 0.644253125440223,
+     "lift": 3.2805933847123327,
+     "cumulative_capture": 0.32809667673716014
+    },
+    "2": {
+     "applicants": 6150,
+     "defaults": 928,
+     "default_rate": 0.15089430894308944,
+     "mean_predicted": 0.14836678930610225,
+     "min_predicted": 0.12242981786832823,
+     "max_predicted": 0.18065304914749256,
+     "lift": 1.8691747599046988,
+     "cumulative_capture": 0.5150050352467271
+    },
+    "3": {
+     "applicants": 6150,
+     "defaults": 614,
+     "default_rate": 0.09983739837398374,
+     "mean_predicted": 0.10517703619499896,
+     "min_predicted": 0.09024127348415266,
+     "max_predicted": 0.12242533100760117,
+     "lift": 1.236716920885221,
+     "cumulative_capture": 0.6386706948640484
+    },
+    "4": {
+     "applicants": 6150,
+     "defaults": 507,
+     "default_rate": 0.0824390243902439,
+     "mean_predicted": 0.07908457498954366,
+     "min_predicted": 0.06919103636814608,
+     "max_predicted": 0.09022671333687726,
+     "lift": 1.021197848353106,
+     "cumulative_capture": 0.740785498489426
+    },
+    "5": {
+     "applicants": 6151,
+     "defaults": 386,
+     "default_rate": 0.0627540237359779,
+     "mean_predicted": 0.061305278937200225,
+     "min_predicted": 0.05407759502959134,
+     "max_predicted": 0.06918746001408015,
+     "lift": 0.7773536197047025,
+     "cumulative_capture": 0.8185297079556898
+    },
+    "6": {
+     "applicants": 6150,
+     "defaults": 273,
+     "default_rate": 0.04439024390243902,
+     "mean_predicted": 0.04822253592411711,
+     "min_predicted": 0.04271969839651522,
+     "max_predicted": 0.05407536285677628,
+     "lift": 0.5498757644978262,
+     "cumulative_capture": 0.8735146022155086
+    },
+    "7": {
+     "applicants": 6150,
+     "defaults": 223,
+     "default_rate": 0.03626016260162602,
+     "mean_predicted": 0.03814393276032055,
+     "min_predicted": 0.03378442054751846,
+     "max_predicted": 0.042719591452375326,
+     "lift": 0.4491659175202024,
+     "cumulative_capture": 0.918429003021148
+    },
+    "8": {
+     "applicants": 6150,
+     "defaults": 173,
+     "default_rate": 0.028130081300813008,
+     "mean_predicted": 0.029845678988897374,
+     "min_predicted": 0.026129488376502526,
+     "max_predicted": 0.03378323548253046,
+     "lift": 0.3484560705425785,
+     "cumulative_capture": 0.9532729103726083
+    },
+    "9": {
+     "applicants": 6150,
+     "defaults": 147,
+     "default_rate": 0.023902439024390244,
+     "mean_predicted": 0.022516346721441084,
+     "min_predicted": 0.018882688758781303,
+     "max_predicted": 0.026128782383994086,
+     "lift": 0.2960869501142141,
+     "cumulative_capture": 0.9828801611278952
+    },
+    "10": {
+     "applicants": 6151,
+     "defaults": 85,
+     "default_rate": 0.013818891237197204,
+     "mean_predicted": 0.014332756083562692,
+     "min_predicted": 0.004640497157430084,
+     "max_predicted": 0.01888163282288197,
+     "lift": 0.17117890589352258,
+     "cumulative_capture": 1.0
+    }
+   }
+  },
+  "policies_profit_in_millions": {
+   "approve everyone": {
+    "approval_rate": 1.0,
+    "default_rate_approved": 0.08072776937710356,
+    "profit": 1733.7576136500002,
+    "profit_per_loan": 2674.8,
+    "profit_low": null,
+    "profit_high": null
+   },
+   "random, same rate": {
+    "approval_rate": 0.845080727769377,
+    "default_rate_approved": 0.0807501875901876,
+    "profit": 1465.15082842755,
+    "profit_per_loan": 2259.6063,
+    "profit_low": 1442.3627167875002,
+    "profit_high": 1488.6975597975
+   },
+   "model cutoff": {
+    "approval_rate": 0.8450807277693771,
+    "default_rate_approved": 0.0485040885040885,
+    "profit": 2129.89299345,
+    "profit_per_loan": 3432.8,
+    "profit_low": null,
+    "profit_high": null
+   }
+  },
+  "sensitivity_profit_in_millions": {
+   "0": {
+    "margin": 0.08,
+    "loss": 0.5,
+    "cutoff": 0.13793103448275865,
+    "approval_rate": 0.8367884493439345,
+    "default_rate_approved": 0.04760516856115807,
+    "profit": 1673.25692013,
+    "profit_per_loan": 2696.2
+   },
+   "1": {
+    "margin": 0.1,
+    "loss": 0.6,
+    "cutoff": 0.14285714285714288,
+    "approval_rate": 0.8450807277693771,
+    "default_rate_approved": 0.0485040885040885,
+    "profit": 2129.89299345,
+    "profit_per_loan": 3432.8
+   },
+   "2": {
+    "margin": 0.12,
+    "loss": 0.7,
+    "cutoff": 0.14634146341463414,
+    "approval_rate": 0.8505926540168772,
+    "default_rate_approved": 0.04927935160760026,
+    "profit": 2584.88266707,
+    "profit_per_loan": 4163.720000000001
+   }
+  },
+  "decisions": {
+   "approval_rate": 0.8450807277693771,
+   "default_rate_approved": 0.0485040885040885,
+   "default_capture_rate": 0.492245720040282,
+   "false_rejection_rate": 0.12529626092185786
+  },
+  "rejected_share": 0.1549192722306229,
+  "rejected_default_rate": 0.2565071368597817
+ },
+ "explain": {
+  "shap_share": {
+   "ext_source_mean": 0.0954503746257231,
+   "ext_source_min": 0.03736886174114563,
+   "credit_to_goods_price": 0.036082082422113575,
+   "bur_active_utilization": 0.033383561173597226,
+   "annuity_to_credit": 0.033285286526637536,
+   "ORGANIZATION_TYPE": 0.030697473887116113,
+   "EXT_SOURCE_3": 0.03022185660594711,
+   "EXT_SOURCE_2": 0.028418445257007898,
+   "inst_late_share": 0.025052025261883503,
+   "OCCUPATION_TYPE": 0.024671463796291662,
+   "bur_closed_share": 0.024380437822583274,
+   "pos_months_history": 0.02418266090327453,
+   "EXT_SOURCE_1": 0.023330694640220053,
+   "NAME_EDUCATION_TYPE": 0.022720181506619752,
+   "OWN_CAR_AGE": 0.022492136946146102,
+   "AMT_ANNUITY": 0.022407335927871943,
+   "ext_source_product": 0.01834637158369021,
+   "NAME_FAMILY_STATUS": 0.016399395053053153,
+   "years_employed": 0.0162779216757522,
+   "DAYS_EMPLOYED": 0.015187077864795078
+  },
+  "reason_share": {
+   "External credit scores": {
+    "first_reason": 0.7703610411418975,
+    "any_of_top_three": 0.9016582703610412
+   },
+   "Loan size and terms": {
+    "first_reason": 0.07157850545759865,
+    "any_of_top_three": 0.4493073047858942
+   },
+   "Instalment repayment record": {
+    "first_reason": 0.07630142737195635,
+    "any_of_top_three": 0.3316540722082284
+   },
+   "Credit bureau: existing loans and debt": {
+    "first_reason": 0.017527287993282955,
+    "any_of_top_three": 0.3249370277078086
+   },
+   "Income type, occupation and employer": {
+    "first_reason": 0.01353904282115869,
+    "any_of_top_three": 0.24832073887489506
+   },
+   "Previous applications with Home Credit": {
+    "first_reason": 0.010285474391267842,
+    "any_of_top_three": 0.19070109151973133
+   },
+   "Credit card use": {
+    "first_reason": 0.03620906801007557,
+    "any_of_top_three": 0.17737195633921074
+   },
+   "Length of employment": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.10894206549118388
+   },
+   "Region and address": {
+    "first_reason": 0.00031486146095717883,
+    "any_of_top_three": 0.06076826196473552
+   },
+   "Contact details and record dates": {
+    "first_reason": 0.0009445843828715365,
+    "any_of_top_three": 0.059403862300587744
+   },
+   "Defaults in social circle": {
+    "first_reason": 0.001364399664147775,
+    "any_of_top_three": 0.047963895885810244
+   },
+   "Arrears on point-of-sale and cash loans": {
+    "first_reason": 0.00010495382031905961,
+    "any_of_top_three": 0.04429051217464316
+   },
+   "Residence building details": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.017212426532325777
+   },
+   "Credit bureau: overdue history": {
+    "first_reason": 0.0014693534844668346,
+    "any_of_top_three": 0.011649874055415618
+   },
+   "Age": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.007661628883291352
+   },
+   "Repayments relative to income": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.0069269521410579345
+   },
+   "Family and household": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.006507136859781696
+   },
+   "Home and car ownership": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.004093198992443325
+   },
+   "Education": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.00031486146095717883
+   },
+   "Recent credit bureau enquiries": {
+    "first_reason": 0.0,
+    "any_of_top_three": 0.00031486146095717883
+   }
+  },
+  "age_reason_share": 0.007661628883291352,
+  "age_reason_by_band": {
+   "under 30": {
+    "rejected": 2422,
+    "age_among_reasons": 0.0008257638315441783
+   },
+   "30-39": {
+    "rejected": 3358,
+    "age_among_reasons": 0.013400833829660513
+   },
+   "40-49": {
+    "rejected": 2164,
+    "age_among_reasons": 0.006007393715341959
+   },
+   "50-59": {
+    "rejected": 1244,
+    "age_among_reasons": 0.0
+   },
+   "60 and over": {
+    "rejected": 340,
+    "age_among_reasons": 0.03823529411764706
+   }
+  }
+ },
+ "psi": {
+  "test_applicants": 48744,
+  "score": {
+   "development OOF vs application_test": {
+    "psi": 0.004969111319981088,
+    "mean_probability": 0.07537657324167746,
+    "approval_rate_at_cutoff": 0.859880190382406,
+    "band": "stable"
+   },
+   "development OOF vs holdout (sanity)": {
+    "psi": 9.120385360715787e-05,
+    "mean_probability": 0.08090774471608252,
+    "approval_rate_at_cutoff": 0.8450807277693771,
+    "band": "stable"
+   }
+  },
+  "features": {
+   "annuity_to_credit": {
+    "psi": 1.0101036196546518,
+    "band": "major shift",
+    "missing_reference": 4.06490845826152e-05,
+    "missing_current": 0.0004923682914820286
+   },
+   "EXT_SOURCE_1": {
+    "psi": 0.08433693761982669,
+    "band": "stable",
+    "missing_reference": 0.5633759877727553,
+    "missing_current": 0.42122107336287545
+   },
+   "inst_late_share": {
+    "psi": 0.04906344229326549,
+    "band": "stable",
+    "missing_reference": 0.05158775324379695,
+    "missing_current": 0.016432791728212704
+   },
+   "credit_to_goods_price": {
+    "psi": 0.04452865456499613,
+    "band": "stable",
+    "missing_reference": 0.0008983447692757959,
+    "missing_current": 0.0
+   },
+   "OWN_CAR_AGE": {
+    "psi": 0.017965930718596323,
+    "band": "stable",
+    "missing_reference": 0.6602143019739195,
+    "missing_current": 0.6628918430986378
+   },
+   "ext_source_min": {
+    "psi": 0.015696434380730064,
+    "band": "stable",
+    "missing_reference": 0.0005650222756983513,
+    "missing_current": 0.000143607418348925
+   },
+   "pos_months_history": {
+    "psi": 0.015387653633099236,
+    "band": "stable",
+    "missing_reference": 0.0,
+    "missing_current": 0.0
+   },
+   "EXT_SOURCE_2": {
+    "psi": 0.015057144993024144,
+    "band": "stable",
+    "missing_reference": 0.002158466391336867,
+    "missing_current": 0.00016412276382734285
+   },
+   "ext_source_mean": {
+    "psi": 0.011378714997359,
+    "band": "stable",
+    "missing_reference": 0.0005650222756983513,
+    "missing_current": 0.000143607418348925
+   },
+   "EXT_SOURCE_3": {
+    "psi": 0.007820579571566068,
+    "band": "stable",
+    "missing_reference": 0.19838785730545347,
+    "missing_current": 0.177827014606926
+   },
+   "bur_active_utilization": {
+    "psi": 0.007400713687403612,
+    "band": "stable",
+    "missing_reference": 0.33800120321290367,
+    "missing_current": 0.32644017725258495
+   },
+   "ORGANIZATION_TYPE": {
+    "psi": 0.005785519947677002,
+    "band": "stable",
+    "missing_reference": 0.0,
+    "missing_current": 0.0
+   },
+   "bur_closed_share": {
+    "psi": 0.0056963732831283335,
+    "band": "stable",
+    "missing_reference": 0.14326363370296902,
+    "missing_current": 0.1317905793533563
+   },
+   "OCCUPATION_TYPE": {
+    "psi": 0.002089012932051602,
+    "band": "stable",
+    "missing_reference": 0.3127540567786413,
+    "missing_current": 0.32014196619071067
+   },
+   "NAME_EDUCATION_TYPE": {
+    "psi": 0.0018415750554192597,
+    "band": "stable",
+    "missing_reference": 0.0,
+    "missing_current": 0.0
+   }
+  },
+  "contract_mix": {
+   "Cash loans": {
+    "development": 0.9046860264706839,
+    "application_test": 0.9909937633349746
+   },
+   "Revolving loans": {
+    "development": 0.09531397352931611,
+    "application_test": 0.009006236665025438
+   }
+  },
+  "simulated": {
+   "AMT_INCOME_TOTAL": {
+    "psi": 0.6303768981553461,
+    "band": "major shift",
+    "missing_reference": 0.0,
+    "missing_current": 0.0
+   },
+   "credit_to_income": {
+    "psi": 0.07365934801366729,
+    "band": "stable",
+    "missing_reference": 0.0,
+    "missing_current": 0.0
+   },
+   "annuity_to_income": {
+    "psi": 0.12337677393707236,
+    "band": "moderate shift",
+    "missing_reference": 4.06490845826152e-05,
+    "missing_current": 4.06490845826152e-05
+   },
+   "EXT_SOURCE_3": {
+    "psi": 0.27825481092164583,
+    "band": "major shift",
+    "missing_reference": 0.19838785730545347,
+    "missing_current": 0.4395873304933173
+   },
+   "ext_source_mean": {
+    "psi": 0.0063616513018295955,
+    "band": "stable",
+    "missing_reference": 0.0005650222756983513,
+    "missing_current": 0.0008414360508601347
+   },
+   "ext_source_min": {
+    "psi": 0.014351159567770373,
+    "band": "stable",
+    "missing_reference": 0.0005650222756983513,
+    "missing_current": 0.0008414360508601347
+   },
+   "ext_source_product": {
+    "psi": 0.054852762059307135,
+    "band": "stable",
+    "missing_reference": 0.6437880068940848,
+    "missing_current": 0.7509430587623167
+   },
+   "age_years": {
+    "psi": 0.0,
+    "band": "stable",
+    "missing_reference": 0.0,
+    "missing_current": 0.0
+   },
+   "calibrated score": {
+    "psi": 0.0007775057741701987,
+    "band": "stable",
+    "missing_reference": 0.0,
+    "missing_current": 0.0
+   }
+  }
+ },
+ "fairness": {
+  "gender": {
+   "F": {
+    "applicants": 40561,
+    "defaults": 2836,
+    "approval_rate": 0.8695298439387589,
+    "approval_rate_low": 0.866496757969478,
+    "approval_rate_high": 0.8728581642464436,
+    "default_rate_approved": 0.0442598315801412,
+    "default_rate_approved_low": 0.042138454965842155,
+    "default_rate_approved_high": 0.046305605479032966,
+    "default_capture_rate": 0.4495768688293371,
+    "default_capture_rate_low": 0.43098282854647485,
+    "default_capture_rate_high": 0.46600522094430996,
+    "false_rejection_rate": 0.10648111332007952,
+    "false_rejection_rate_low": 0.10352581933892388,
+    "false_rejection_rate_high": 0.10938875008636502
+   },
+   "M": {
+    "applicants": 20940,
+    "defaults": 2129,
+    "approval_rate": 0.7977554918815664,
+    "approval_rate_low": 0.7923579274116523,
+    "approval_rate_high": 0.8032975167144222,
+    "default_rate_approved": 0.05746782400478898,
+    "default_rate_approved_low": 0.054063226650286386,
+    "default_rate_approved_high": 0.06101377431811587,
+    "default_capture_rate": 0.5490840770314702,
+    "default_capture_rate_low": 0.5292173719516504,
+    "default_capture_rate_high": 0.5700071808214119,
+    "false_rejection_rate": 0.16298974004571792,
+    "false_rejection_rate_low": 0.15755964778876141,
+    "false_rejection_rate_high": 0.16801021130319868
+   }
+  },
+  "age": {
+   "under 30": {
+    "applicants": 8905,
+    "defaults": 1006,
+    "approval_rate": 0.7280179674340258,
+    "approval_rate_low": 0.7182481751824817,
+    "approval_rate_high": 0.7380151600224593,
+    "default_rate_approved": 0.062008329477093935,
+    "default_rate_approved_low": 0.05656494271335261,
+    "default_rate_approved_high": 0.06812463334518169,
+    "default_capture_rate": 0.6003976143141153,
+    "default_capture_rate_low": 0.5695406796390299,
+    "default_capture_rate_high": 0.6286319368096684,
+    "false_rejection_rate": 0.23015571591340675,
+    "false_rejection_rate_low": 0.2206107429488176,
+    "false_rejection_rate_high": 0.2399728893035079
+   },
+   "30-39": {
+    "applicants": 16487,
+    "defaults": 1578,
+    "approval_rate": 0.7963243767817068,
+    "approval_rate_low": 0.7899526899981805,
+    "approval_rate_high": 0.8021471462364287,
+    "default_rate_approved": 0.05255541168405819,
+    "default_rate_approved_low": 0.04888351061180102,
+    "default_rate_approved_high": 0.056180010217611195,
+    "default_capture_rate": 0.5627376425855514,
+    "default_capture_rate_low": 0.5406720093674033,
+    "default_capture_rate_high": 0.5854474849011334,
+    "false_rejection_rate": 0.16567174190086525,
+    "false_rejection_rate_low": 0.16021100730239546,
+    "false_rejection_rate_high": 0.1717149234284993
+   },
+   "40-49": {
+    "applicants": 15303,
+    "defaults": 1160,
+    "approval_rate": 0.8585898189897406,
+    "approval_rate_low": 0.8532248578710057,
+    "approval_rate_high": 0.8638175521139646,
+    "default_rate_approved": 0.045893903645635135,
+    "default_rate_approved_low": 0.04220737575874851,
+    "default_rate_approved_high": 0.04950427773445729,
+    "default_capture_rate": 0.48017241379310344,
+    "default_capture_rate_low": 0.4532355887441945,
+    "default_capture_rate_high": 0.5102687016337059,
+    "false_rejection_rate": 0.11362511489782931,
+    "false_rejection_rate_low": 0.10838569797670448,
+    "false_rejection_rate_high": 0.11909138073596913
+   },
+   "50-59": {
+    "applicants": 13617,
+    "defaults": 864,
+    "approval_rate": 0.9086436072556363,
+    "approval_rate_low": 0.9039435999118749,
+    "approval_rate_high": 0.9131985753102739,
+    "default_rate_approved": 0.04445162854602764,
+    "default_rate_approved_low": 0.04076971378368201,
+    "default_rate_approved_high": 0.048049817943246004,
+    "default_capture_rate": 0.36342592592592593,
+    "default_capture_rate_low": 0.3294110677446334,
+    "default_capture_rate_high": 0.39659946703742327,
+    "false_rejection_rate": 0.07292401787814631,
+    "false_rejection_rate_low": 0.0687327978263631,
+    "false_rejection_rate_high": 0.07722022931747531
+   },
+   "60 and over": {
+    "applicants": 7191,
+    "defaults": 357,
+    "approval_rate": 0.9527186761229315,
+    "approval_rate_low": 0.9478514810179391,
+    "approval_rate_high": 0.9571721596439994,
+    "default_rate_approved": 0.040286089621953,
+    "default_rate_approved_low": 0.03586562858677457,
+    "default_rate_approved_high": 0.04477230904109998,
+    "default_capture_rate": 0.226890756302521,
+    "default_capture_rate_low": 0.18590243709447699,
+    "default_capture_rate_high": 0.2707831106461199,
+    "false_rejection_rate": 0.03789874158618672,
+    "false_rejection_rate_low": 0.03350388277126926,
+    "false_rejection_rate_high": 0.04240203420797664
+   }
+  },
+  "calibration_gender": {
+   "F": {
+    "mean_predicted": 0.07386697145454711,
+    "observed_default_rate": 0.06991938068588052
+   },
+   "M": {
+    "mean_predicted": 0.09454100120363654,
+    "observed_default_rate": 0.10167144221585482
+   }
+  },
+  "calibration_age": {
+   "under 30": {
+    "mean_predicted": 0.11413978006959515,
+    "observed_default_rate": 0.11297024143739472
+   },
+   "30-39": {
+    "mean_predicted": 0.09582171699168897,
+    "observed_default_rate": 0.09571177291199126
+   },
+   "40-49": {
+    "mean_predicted": 0.07700214282550397,
+    "observed_default_rate": 0.07580213030124812
+   },
+   "50-59": {
+    "mean_predicted": 0.06263364380182564,
+    "observed_default_rate": 0.06345009914077991
+   },
+   "60 and over": {
+    "mean_predicted": 0.04847663946646573,
+    "observed_default_rate": 0.04964539007092199
+   }
+  },
+  "gender_unknown": 2
+ }
+}
