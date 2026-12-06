@@ -2,6 +2,18 @@
 
 Each entry records a choice made during the project and the reason for it.
 
+## Project steps
+
+- Step 0: project setup.
+- Step 1: SQL data layer.
+- Step 2: holdout split and data quality.
+- Step 3: WOE scorecard.
+- Step 4: challenger models.
+- Step 5: evaluation and calibration.
+- Step 6: cutoff, freeze and the single holdout run.
+- Step 7: explainability, drift and fairness.
+- Step 8: scoring pipeline, tests, app and README.
+
 ## Step 0: Project setup
 
 - **Python 3.13 in a local .venv.** It is the interpreter installed on the development machine, and all required libraries install cleanly on it.
@@ -46,7 +58,6 @@ Each entry records a choice made during the project and the reason for it.
 - **The split can be recreated but never silently changed.** `ensure_split()` writes the files only if they are missing. If they exist it recomputes the split and fails on any difference, so a rerun cannot move applicants between holdout and development set.
 - **The holdout label is not read when checking the split.** Only its IDs and size are checked (disjoint from the development set, together covering every applicant). Stratification is checked on the development folds alone. `load_development_set()` drops holdout rows right after reading the table and is the only loader used before the final evaluation.
 - **Feature dictionary missing shares now come from the development set.** This replaces the Step 1 choice of using all rows, so the holdout stays unexamined. `python -m src.features` now builds the table, then creates or checks the split, then writes the dictionary. The changes are small (DAYS_EMPLOYED 18.01% to 17.94%, EXT_SOURCE_1 56.38% to 56.34%).
-- **Column count check: 168, not 175.** The Step 2 plan said the feature table has 175 columns. That number was a miscount in the plan, not a change in the data. The parquet has 168 columns (307,511 rows), and the dictionary has 168 rows that match the parquet column names exactly and in the same order. Rechecked after the feature build and again after a machine restart. The dictionary writer already fails if any column is undocumented or extra.
 - **Exploration logic lives in src/explore.py.** The layout in the project brief lists the modules needed for modelling. Exploration tables and plots are also reusable logic, so they get their own module instead of long notebook cells.
 - **Fixed age bands (20-25, 25-30, ..., 65-70).** Chosen by hand, not from quantiles, so they are not learned from data and mean the same thing in the fairness step.
 - **Data quality thresholds are round numbers from the column definitions** (e.g. utilization above 1.5, DPD above 365 days). They flag rows for a decision; they are not fitted to the data and do not change it.

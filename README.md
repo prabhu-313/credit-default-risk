@@ -34,6 +34,18 @@ The history tables are aggregated to one row per applicant in DuckDB SQL and joi
 
 ## Approach
 
+The project was built in nine steps, which the code comments and [docs/decisions.md](docs/decisions.md) refer to by number:
+
+- Step 0: project setup.
+- Step 1: SQL data layer.
+- Step 2: holdout split and data quality.
+- Step 3: WOE scorecard.
+- Step 4: challenger models.
+- Step 5: evaluation and calibration.
+- Step 6: cutoff, freeze and the single holdout run.
+- Step 7: explainability, drift and fairness.
+- Step 8: scoring pipeline, tests, app and README.
+
 ```mermaid
 flowchart LR
     A[Kaggle CSVs] --> B[DuckDB SQL<br>one row per applicant]
