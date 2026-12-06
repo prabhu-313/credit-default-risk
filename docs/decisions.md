@@ -134,7 +134,7 @@ Each entry records a choice made during the project and the reason for it.
 
   All differences within a model type are at or below the fold standard deviation, so the settings matter little. The rule (best mean OOF AUC) was applied as is.
 - **Class weighting off.** It was slightly worse out of fold (0.7755 against 0.7770). It would also have pushed every probability upward, which calibration would then have to undo. The weighted run's OOF predictions are saved as oof_lightgbm_weighted.csv for reference.
-- **Selection on OOF is mildly optimistic.** Eight settings were compared on the same folds, so the winners' OOF AUC is a slightly favourable estimate. The single holdout run in Step 5 is the unbiased check.
+- **Selection on OOF is mildly optimistic.** Eight settings were compared on the same folds, so the winners' OOF AUC is a slightly favourable estimate. The single holdout run at the end of Step 6 is the unbiased check.
 - **Result:**
 
   | Model | AUC mean | Std |
@@ -179,7 +179,7 @@ Each entry records a choice made during the project and the reason for it.
   - Isotonic is slightly worse on Brier, log loss and AUC for every model. Its steps fit noise in the four training folds and merge distinct scores.
   - For LightGBM, Platt moves the mean predicted rate from 0.0801 to 0.0807 (observed 0.0807). The fitted map is logit(p_cal) = -0.0210 + 0.9852 x logit(p_raw).
 - **The deployed calibrator is refitted on all development OOF predictions** of its model, after the choice above.
-- **Transfer assumption.** The calibrator is learned on scores from the five fold models (early stopping, 68% of the development rows each) and applied to the final model (617 trees, all development rows). Their score scales should be close but are not guaranteed identical. The holdout run will check calibration-in-the-large: mean predicted against observed rate.
+- **Transfer assumption.** The calibrator is learned on scores from the five fold models (early stopping, 68% of the development rows each) and applied to the final model (617 trees, all development rows). Their score scales should be close but are not guaranteed identical. The holdout run checked calibration-in-the-large: LightGBM's mean predicted 0.0809 against 0.0807 observed, so the calibrator transferred to the final model.
 - **Deploy LightGBM with Platt calibration.** It leads on every OOF metric:
 
   | Measure | LightGBM | Logistic | Scorecard |
@@ -244,12 +244,12 @@ Each entry records a choice made during the project and the reason for it.
 - **Holdout access.** Feature rows only through `load_holdout_set()`; probabilities and decisions only through `load_holdout_results()`, which re-hashes the artifacts.
 - **Test feature table built with the Step 1 SQL.** `build_features()` now takes the application CSV and a `has_label` flag; with `has_label=False` only the default-rate check is skipped. `python -m src.features --test` writes data/processed/features_test.parquet (48,744 rows, one per applicant) and checks its schema equals the training table minus TARGET.
 - **The refactor did not change Step 1.** The training table was rebuilt to a temporary path and compared with data/processed/features.parquet (never overwritten): same 168 columns in the same order, same dtypes, identical non-float values and null patterns. Float values differ in the last bits (largest relative difference 7e-15) in 7 SUM/AVG columns on some rows. The unchanged Step 1 code shows the same kind of difference when rebuilt: DuckDB sums floats in parallel and the order varies between runs. Floats were therefore compared at a relative tolerance of 1e-12 and pass.
-- **New module src/explain.py.** The planned layout has no place for SHAP and reason codes (monitor.py is for drift, scoring.py for the frozen scorer), so they get their own module. Step 8's scorer and app will import `reason_codes` from it.
+- **New module src/explain.py.** The planned layout has no place for SHAP and reason codes (monitor.py is for drift, scoring.py for the frozen scorer), so they get their own module. In Step 8 the scorer (and through it the app) uses `grouped_reason_codes` from it, which sums related features into plain-language groups; the feature-level `reason_codes` is used only in the Step 7 diagnostics.
 - **SHAP in log-odds.** `TreeExplainer` on the frozen LightGBM's raw output. Platt calibration is monotonic, so directions carry over to the calibrated probability. Every call checks that base value plus contributions equals the model's raw score (tolerance 1e-6).
 - **Global SHAP on 20,000 development applicants** (random, seed 42): describes what the model learned, and is quick to compute.
 - **Local examples chosen by rule:** among approved and among rejected holdout applicants, the one whose saved calibrated probability is closest to that group's median (ties to the lower ID). The scorer reproduces the saved probabilities for both.
 - **Scorecard driver strength = coefficient x standard deviation of WOE** on the same 20,000 rows. The frozen statsmodels result lost its parameter names when its data was stripped in Step 6; names are restored by position (intercept first, then the features in model order), checked by rebuilding the scorecard's probabilities exactly.
-- **Reason codes = the three largest positive SHAP contributions.** Features that lowered the risk are never reasons for rejection; fewer than three are returned if fewer push up. On the holdout rejections, external-score variants dominate (ext_source_mean is a top-three reason for 85%). Grouping related features into one displayed reason is left as a Step 8 presentation choice.
+- **Reason codes = the three largest positive SHAP contributions.** Features that lowered the risk are never reasons for rejection; fewer than three are returned if fewer push up. On the holdout rejections, external-score variants dominate (ext_source_mean is a top-three reason for 85%). Grouping related features into one displayed reason was done in Step 8 (see Step 8, part A).
 - **PSI design (src/monitor.py):**
   - bins fixed on the development set: 10 quantile bins for numeric values (deduplicated edges, open outer bins), one bin per level for categories plus an "unseen level" bin;
   - missing is always its own bin;

@@ -167,10 +167,13 @@ python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.time
 python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/02_models.ipynb
 python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/03_decision_and_monitoring.ipynb
 
-# 5. Tests (includes the check of every number in this README against reports/results.json)
+# 5. Example applicants for the app and the regression test (written once, after the holdout run)
+python -c "from src.scoring import save_scoring_examples; save_scoring_examples()"
+
+# 6. Tests (includes the check of every number in this README against reports/results.json)
 python -m pytest -q
 
-# 6. Demo app
+# 7. Demo app
 python -m streamlit run app/app.py
 ```
 

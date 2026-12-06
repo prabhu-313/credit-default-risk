@@ -336,7 +336,9 @@ def plot_score_distribution(oof):
 # dominate a linear fit; levels under 0.5% of training rows share one column.
 CLIP_QUANTILES = (0.01, 0.99)
 RARE_LEVEL_SHARE = 0.005
-LOGISTIC_C = 0.1
+# Default penalty = the value chosen by the Step 4 tuning (best mean OOF AUC);
+# notebook 02 passes C explicitly for every setting it compares.
+LOGISTIC_C = 0.01
 LOGISTIC_MAX_ITER = 3000
 
 # LightGBM. Early stopping watches AUC on its own slice of the training fold.
